@@ -20,18 +20,14 @@ mamba env create -p ./py_deps -f py_deps.yml
 ```
 Python dependencies managed by [uv](https://docs.astral.sh/uv/pip/environments/) 
 ```{bash}
+for tool in ./tool.envs/*.yml; do 
+    mamba create -p "./tool.envs/${tool_env%%.yml}" --yes --file "${tool_env}" 
+done
 uv add polars     # pandas alterantive
 uv add altair     # plotting lib
 uv add marimo     # notebook
 uv add scvi-tools
 ```
-I also create separate virtual envs for each niche tool, since some have mutually exclusive requirments, so
-```{bash}
-uv venv tool.envs/${TOOL_NAME}
-source tool.envs/${TOOL_NAME}/bin/actvate
-uv pip install ${TOOL_NAME} # or whatever the package is called on pip
-```
-So all the niche annotation tools are in `./tool.envs`
 
 ## Running Notebooks
 

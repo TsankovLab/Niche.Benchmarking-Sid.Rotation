@@ -1,6 +1,8 @@
-*.err
-*.out
 /.Rhistory
 r_deps/
 renv/
-/conda.envs/rmagick/conda-meta
+tool.envs/NicheCompass/
+tool.envs/GraphST/
+tool.envs/GrassMIL/
+tool.envs/SOAPy/
+tool.envs/VIMA/
