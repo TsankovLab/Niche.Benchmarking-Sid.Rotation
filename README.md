@@ -15,18 +15,16 @@ R -q -e ' renv::restore()'
 ```
 Python are installed separately
 ```{bash}
-# mamba env create -p ./py_deps polars altair marimo scvi-tools
+# mamba env create -p ./py_deps python=3.12
+# mamba activate ./py_deps
+# uv pip install polars altair marimo scvi-tools
 mamba env create -p ./py_deps -f py_deps.yml
 ```
-Python dependencies managed by [uv](https://docs.astral.sh/uv/pip/environments/) 
+I also create separate virtual envs for the other niche tool, since some have mutually exclusive requirments, so
 ```{bash}
 for tool in ./tool.envs/*.yml; do 
     mamba create -p "./tool.envs/${tool_env%%.yml}" --yes --file "${tool_env}" 
 done
-uv add polars     # pandas alterantive
-uv add altair     # plotting lib
-uv add marimo     # notebook
-uv add scvi-tools
 ```
 
 ## Running Notebooks
