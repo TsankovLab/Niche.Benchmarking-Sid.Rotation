@@ -1,4 +1,6 @@
 *.err
 *.out
 /.Rhistory
+r_deps/
+renv/
 /conda.envs/rmagick/conda-meta
