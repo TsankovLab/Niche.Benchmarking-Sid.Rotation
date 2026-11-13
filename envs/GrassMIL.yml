@@ -1,12 +1,10 @@
 # Conda alternative to the pip install in the README; conda resolves the
 # compiled stack (PyTorch, PyG, torch-sparse) together.
 name: GrassMIL
-
 channels:
   - pyg
   - pytorch
   - conda-forge
-
 dependencies:
   - python=3.12
   - pytorch=2.4

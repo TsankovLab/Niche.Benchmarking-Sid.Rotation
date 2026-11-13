@@ -1,4 +1,4 @@
-name: 
+name: SOAPy
 channels:
   - conda-forge
 dependencies:

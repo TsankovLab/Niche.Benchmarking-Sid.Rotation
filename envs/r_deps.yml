@@ -1,4 +1,4 @@
-name: 
+name: r_deps
 channels:
   - conda-forge
 dependencies:
