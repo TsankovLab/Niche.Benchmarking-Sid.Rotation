@@ -18,7 +18,6 @@ Python are installed separately
 # mamba env create -p ./py_deps python=3.12
 # mamba activate ./py_deps
 # uv pip install polars altair marimo scvi-tools
-mamba env create -p ./py_deps -f py_deps.yml
 ```
 I also create separate virtual envs for the other niche tool, since some have mutually exclusive requirments, so
 ```{bash}
