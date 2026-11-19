@@ -3,86 +3,25 @@ import marimo
 __generated_with = "0.25.2"
 app = marimo.App(width="medium")
 
-
-@app.cell
-def _():
+with app.setup:
+    # Import scripts into notebooks
     from pathlib import Path
-    import polars as pl
-    import dpyr as dp
-    from dpyr import read, col, vectorize, across, starts_with
-
-    return Path, across, col, dp, pl, read, starts_with, vectorize
+    import sys
+    sys.path.insert(0, str(Path.cwd()))
+    import scripts.utils as dut
+    from scripts.__paths__ import ALL_CELLTYPES_TSV_FILEPATH
+    # Import everything else
+    from dpyr import col
 
 
 @app.cell
 def _():
-    CELLTYPE_ANNOTATIONS_DIRPATH = '/sc/arion/projects/Tsankov_Normal_Lung/users/venkav09/normal_lung_aging_xenium/celltype_final_withneutrophil/'
-    INPUT_DATA_DIR='./input_data'
-    RESULTS_DIR='./results'
-    return CELLTYPE_ANNOTATIONS_DIRPATH, INPUT_DATA_DIR
-
-
-@app.cell
-def _(
-    CELLTYPE_ANNOTATIONS_DIRPATH,
-    Path,
-    across,
-    col,
-    dp,
-    pl,
-    read,
-    starts_with,
-    vectorize,
-):
-    def bind_rows(list_of_dfs, how='vertical'):
-        return  dp.from_polars(pl.concat([df.to_polars() for df in list_of_dfs], how=how))
-    
-    def load_all_celltypes():
-        # @vectorize(dtype=str)
-        @vectorize
-        def add_CoreID_column(text, constant: str) -> str:
-            return constant
-        def load_celltypes(fp):
-            return read(fp).mutate(filename=add_CoreID_column(col.cell_id, constant=fp.stem))
-        return (
-            bind_rows([load_celltypes(fp) for fp in Path(CELLTYPE_ANNOTATIONS_DIRPATH).glob("*.csv")])
-            .separate(
-                col.filename,
-                into=["CoreID", "Core_X", "Core_Y"],
-                sep='_'
-            )
-            .mutate(across(starts_with('Core_'), lambda c: c.cast(dp.INT64)))
-            .rename(CellID=col.cell_id, CellType=col.celltype_final_withneutrophil)
-        )
-
-    def load_or_generate(
-        filepath,
-        results_generating_fnc,
-        force_generate=False,
-        *args,
-        **kwargs,
-    ):
-        path = Path(filepath)
-        suffix = path.suffix.lower()
-
-        if suffix not in {".csv", ".tsv"}:
-            raise ValueError(f"Expected a .csv or .tsv file, got: {suffix}")
-
-        if path.is_file() and not force_generate:
-            separator = "\t" if suffix == ".tsv" else ","
-            return pl.read_csv(path, separator=separator)
-
-        return results_generating_fnc(*args, **kwargs)
-
-    return load_all_celltypes, load_or_generate
-
-
-@app.cell
-def _(INPUT_DATA_DIR, col, load_all_celltypes, load_or_generate):
-    all_celltypes_df = load_or_generate(
-        filepath=f"{INPUT_DATA_DIR}/all_celltypes.tsv",
+    import importlib
+    importlib.reload(dut)
+    all_celltypes_df = dut.load_or_generate(
+        filepath=ALL_CELLTYPES_TSV_FILEPATH,
         force_generate=True,
-        results_generating_fnc=load_all_celltypes
+        results_generating_fnc=dut.load_all_celltypes
     )
     plot_df = (
         all_celltypes_df
@@ -92,7 +31,6 @@ def _(INPUT_DATA_DIR, col, load_all_celltypes, load_or_generate):
         .ungroup()
         .to_polars()
     )
-
     return (plot_df,)
 
 
@@ -108,13 +46,37 @@ def _():
         label="Toggle % / Absolute Y Axis",
     )
     scale_button
-    return alt, scale_button
+    return alt, mo, scale_button
 
 
 @app.cell
-def _(alt, plot_df, scale_button):
+def _(mo, plot_df):
+    celltypes = (
+        plot_df.get_column("CellType")
+        .drop_nulls()
+        .unique()
+        .sort()
+        .to_list()
+    )
+    celltype_picker = mo.ui.multiselect(
+        options=celltypes,
+        value=celltypes,  # start with all selected
+        label="CellTypes",
+    )
+    celltype_picker
+    return (celltype_picker,)
+
+
+@app.cell
+def _(alt, celltype_picker, plot_df, scale_button):
     core_celltypes_chart = (
         alt.Chart(plot_df)
+        .transform_filter(
+            alt.FieldOneOfPredicate(
+                field="CellType",
+                oneOf=celltype_picker.value,
+            )
+    )
         .mark_bar()
         .encode(
             x=alt.X(field='CoreID', type='nominal'),
@@ -149,9 +111,15 @@ def _(alt, plot_df, scale_button):
 
 
 @app.cell
-def _(alt, plot_df, scale_button):
+def _(alt, celltype_picker, plot_df, scale_button):
     core_celltypes_heatmap = (
         alt.Chart(plot_df)
+        .transform_filter(
+            alt.FieldOneOfPredicate(
+                field="CellType",
+                oneOf=celltype_picker.value,
+            )
+        )
         .mark_rect()
         .encode(
             x=alt.X(field='CoreID', type='nominal'),
