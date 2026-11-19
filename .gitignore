@@ -9,3 +9,6 @@ tool.envs/GrassMIL/
 tool.envs/SOAPy/
 tool.envs/VIMA/
 /notebooks/__marimo__/session
+/input_data
+/notebooks/logs
+/scripts/__pycache__

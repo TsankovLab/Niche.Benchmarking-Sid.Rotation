@@ -13,11 +13,12 @@ mamba activate r_deps
 R -q -e 'renv::init(bare=TRUE)'
 R -q -e ' renv::restore()'
 ```
-Python are installed separately
+Python dependencies are installed separately
 ```{bash}
-# mamba env create -p ./py_deps python=3.12
-# mamba activate ./py_deps
-# uv pip install polars altair marimo scvi-tools
+module load cuda/13.2.0
+uv venv pyenv
+source ./pyenv/bin/activate
+uv pip install --requirments ./envs/pyenv.requirments.txt
 ```
 I also create separate virtual envs for the other niche tool, since some have mutually exclusive requirments, so
 ```{bash}
@@ -30,10 +31,14 @@ done
 
 I am using marimo, so notebooks can be run as follows
 ```{bash}
+source ./pyenv/bin/activate
 uvx marimo edit ${NOTEBOOK}
 ```
 
-## Data Paths
+
+## Input Data Description
+
+All the input data from the [clock paper](https://www.nature.com/articles/s41467-026-75427-5#Sec39) was downloaded [zenodo page](https://zenodo.org/records/20144720)
 
 ```{bash}
 # Uncled Xenium data object
