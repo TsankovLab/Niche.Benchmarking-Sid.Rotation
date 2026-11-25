@@ -12,3 +12,4 @@ tool.envs/VIMA/
 /input_data
 /notebooks/logs
 /scripts/__pycache__
+/.RData

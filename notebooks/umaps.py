@@ -14,31 +14,15 @@ def _():
     import anndata as ad
     import scanpy as sc
     import squidpy as sq
+    import numpy as np
+    import pandas as pd
     import polars as pl
     import dpyr as dp
     from dpyr import col, from_pandas, row_number
     import altair as alt
     # import importlib
     # importlib.reload(dut)
-    return ad, alt, cfg, col, dp, dut, paths, sc, sq
-
-
-@app.cell
-def _():
-    # mdata.obs
-    # mdata.obsp['distances'].shape # cell/cell distances
-    # mdata.obsm.keys()
-    # cell embedding/spatial coordinates
-    # mdata.obsm['X_pca'].shape
-    # mdata.obsm['X_umap'].shape
-    # mdata.obsm['spatial'].shape.uns.keys()
-    # mdata.uns['log1p']
-    # mdata.uns['neighbors']
-    ## dir(mdata)
-    # Gene expression matrices, but what is the actual value?
-    # mdata.to_df() # dataframe
-    # mdata.X # sparsematrix len(mdata.uns['pca']['variance'])
-    return
+    return ad, alt, cfg, col, dp, dut, np, paths, pd, sc, sq
 
 
 @app.cell
@@ -115,39 +99,89 @@ def _(ad, col, dp, dut, paths):
 
 
 @app.cell
-def _(alt, cfg):
+def _(alt, cfg, mdata):
     import marimo as mo
     alt.data_transformers.enable("vegafusion")
+    color_variable_options = list(
+        set(cfg.PALLETTES.keys()) &
+        set(mdata.obs.columns.tolist())
+    )
     color_variable_picker = mo.ui.multiselect(
-        options=list(cfg.PALLETTES.keys()),
-        value=[list(cfg.PALLETTES.keys())[0]],
+        options=color_variable_options,
+        value=['CellType'],
         label="Color Variable",
         max_selections=1
     )
+    # check if variable is categorical or continuous
     color_variable_picker
     return (color_variable_picker,)
 
 
 @app.cell
-def _(cfg, color_variable_picker, mdata, sc):
-    import importlib
-    importlib.reload(cfg)
-    sc.pl.umap(
-        mdata,
-        color=color_variable_picker.value,
-        size=1.5,
-        palette=cfg.PALLETTES[color_variable_picker.value[0]],
-        return_fig=True
+def _(color_variable_picker, mdata, pd):
+    dtype = mdata.obs[color_variable_picker.value].dtypes
+    is_color_discrete = (
+        isinstance(dtype, pd.CategoricalDtype)
+        or pd.api.types.is_string_dtype(dtype)
+        or pd.api.types.is_bool_dtype(dtype)
+    ) 
+    is_color_numeric = (
+        pd.api.types.is_float_dtype(dtype)
+        or pd.api.types.is_int64_dtype(dtype)
+        or pd.api.types.is_object_dtype(dtype)
     )
+    is_color_categorical = is_color_discrete and not is_color_numeric
+    return (is_color_categorical,)
+
+
+@app.cell
+def _(cfg, color_variable_picker, is_color_categorical, mdata, sc):
+    # if color variable (legend) is discrete, move to top
+    if is_color_categorical:
+        # make umap 
+        umap_fig = sc.pl.umap(
+            mdata,
+            color=color_variable_picker.value,
+            size=1.5,
+            palette=cfg.PALLETTES[color_variable_picker.value[0]],
+            legend_loc='upper center',
+            # legend_loc=None,
+            return_fig=True
+        )
+        # Keep Scanpy's color/category handles and labels
+        umap_ax = umap_fig.axes[0]
+        umap_ax.legend(
+            handles=umap_ax.get_legend().legend_handles,
+            labels=[t.get_text() for t in umap_ax.get_legend().get_texts()],
+            ncols=3, # choose the number that fits
+            loc="lower center",
+            bbox_to_anchor=(0.5, 1.04), # centered just above the plot
+            frameon=False,
+            # borderaxespad=0,
+        )
+        # Put legend above figure
+        umap_fig.subplots_adjust(top=0.80)     
+        umap_fig.set_size_inches(6, 6, forward=True)
+    # if legend is a continuous colorbar, plot normally
+    else:
+        umap_fig = sc.pl.umap(
+            mdata,
+            color=color_variable_picker.value,
+            size=1.5,
+            palette=cfg.PALLETTES[color_variable_picker.value[0]],
+            # legend_loc='upper center',
+            # legend_loc=None,
+            return_fig=True
+        )
+        umap_fig.set_size_inches(6, 6, forward=True)
+    umap_fig
     return
 
 
 @app.cell
-def _(color_variable_picker, mdata, sq):
-    import numpy as np
-
+def _(color_variable_picker, mdata, np, sq):
     facet_names =  mdata.obs["TMAID"].dropna().unique().tolist()
-    axes = sq.pl.spatial_scatter(
+    spatial_axes = sq.pl.spatial_scatter(
         mdata,
         color=color_variable_picker.value,
         library_key="TMAID",
@@ -156,79 +190,14 @@ def _(color_variable_picker, mdata, sq):
         ncols=2,
         shape=None,
         img=False,
-        wspace=-0.4,
+        wspace=-0.7,
+        legend_loc=None,
+        colorbar=False,
         return_ax=True,
     )
-
-    axes = np.atleast_1d(axes).ravel()
-    fig = axes[0].figure
-
-    # get unique legend entries for each facet and combine
-    unique_entries = {}
-    # for ax in axes[:-1]:
-    for ax in axes:
-        handles, labels = ax.get_legend_handles_labels()
-        for handle, label in zip(handles, labels):
-            if label and not label.startswith("_"):
-                unique_entries.setdefault(label, handle)
-        # Remove indivudla panel legends 
-        ax.get_legend().remove()
-
-    # Create combined legend with everything
-    fig.legend(
-        handles=list(unique_entries.values()),
-        labels=list(unique_entries.keys()),
-        loc="center",
-        # bbox_to_anchor=(1.0, 1.0),
-        # bbox_to_anchor=(1.0, 1.0), # upper right
-        bbox_to_anchor=(1.0, 0.5),
-        ncol=min(len(labels), 2),
-        # loc="lower left", bbox_to_anchor=(0.0, 0.0), ncol=4,
-        # frameon=False,
-    )
-    fig.subplots_adjust(right=0.18)
-    # fig.subplots_adjust(bottom=0.25)
-    fig
-    return
-
-
-@app.cell
-def _():
-    # plot_df = (
-    #     # pl.from_numpy(mdata.obsm['X_umap'])
-    #     dp.from_polars(pl.from_numpy(mdata.obsm['X_umap']))
-    #     .rename(UMAP1=col.column_0, UMAP2=col.column_1)
-    #     # same as bind_cols
-    #     .mutate(row_index=row_number())
-    #     .left_join(
-    #         cell_metadata.mutate(row_index=row_number()),
-    #         on=col.row_index
-    #     )
-    #     .select(-col.row_index)
-    #     .to_pandas()
-    # )
-    # plot_df
-    return
-
-
-@app.cell
-def _():
-    # umap_chart = (
-    #     alt.Chart(plot_df)
-    # # .transform_filter(
-    # #     alt.FieldOneOfPredicate(
-    # #         field="CellType",
-    # #         oneOf=celltype_picker.value,
-    # #     )
-    # # )
-    #     .mark_circle()
-    #     .encode(
-    #         x=alt.X("UMAP1:Q"),
-    #         y=alt.Y("UMAP2:Q"),
-    #         color=alt.Color(color_variable_picker.value[0])
-    #     )
-    # )
-    # umap_chart
+    spatial_fig = np.atleast_1d(spatial_axes).ravel()[0].figure
+    spatial_fig.set_size_inches(14, 6, forward=True)
+    spatial_fig
     return
 
 
