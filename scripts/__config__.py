@@ -57,7 +57,7 @@ CELLTYPE_PALETTE = {
     'Pericyte':        '#ca982b',
     'Plasma':          '#99c93c',
     'Secretory':       '#ca982b',
-    'Smooth muscle':    '#99c93c',
+    'Smooth muscle':   '#99c93c',
     'Endothelial':     '#486982',
 }
 
@@ -70,14 +70,14 @@ CELLTYPE_ORIGINAL_PALETTE = {
     'CD8T':            '#60afda',
     'Multiciliated':   '#ae1f63',
     'DC':              '#78c268',
-    'Fibroblasts':      '#d593a5',
-    'LymphaticEC':    '#7c65a4',
-    'Macrophages':      '#e3ae67',
+    'Fibroblasts':     '#d593a5',
+    'LymphaticEC':     '#7c65a4',
+    'Macrophages':     '#e3ae67',
     'Neutrophil':      '#e3af45', # added
     'Mast':            '#3c1b52',
-    'Monocytes':        '#622a79',
+    'Monocytes':       '#622a79',
     'NK':              '#e8c56c',
-    'Pericytes':        '#ca982b',
+    'Pericytes':       '#ca982b',
     'Plasma':          '#99c93c',
     'Secretory':       '#ca982b',
     'SmoothMuscle':    '#99c93c',
