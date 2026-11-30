@@ -1,23 +1,32 @@
 import marimo
 
 __generated_with = "0.25.2"
-app = marimo.App(width="medium")
+app = marimo.App(width="medium", layout_file="layouts/celltypes.grid.json")
 
 with app.setup:
     # Import scripts into notebooks
-    from pathlib import Path
-    import sys
-    sys.path.insert(0, str(Path.cwd()))
+    # from pathlib import Path
+    # import sys
+    # sys.path.insert(0, str(Path.cwd()))
     import scripts.utils as dut
-    from scripts.__paths__ import ALL_CELLTYPES_TSV_FILEPATH
+    from scripts.__paths__ import ALL_CELLTYPES_TSV_FILEPATH, ALL_BANKSY_LABELS_TSV_FILEPATH
     # Import everything else
+    import polars as pl
+    import dpyr as dp
     from dpyr import col
+    import altair as alt
+    alt.data_transformers.enable("vegafusion")
 
 
 @app.cell
 def _():
-    import importlib
-    importlib.reload(dut)
+    import marimo as mo
+
+    return (mo,)
+
+
+@app.cell
+def _():
     all_celltypes_df = dut.load_or_generate(
         filepath=ALL_CELLTYPES_TSV_FILEPATH,
         force_generate=True,
@@ -31,14 +40,11 @@ def _():
         .ungroup()
         .to_polars()
     )
-    return (plot_df,)
+    return all_celltypes_df, plot_df
 
 
 @app.cell
-def _():
-    import altair as alt
-    alt.data_transformers.enable("vegafusion")
-    import marimo as mo
+def _(mo):
     # button to toggle the scale
     scale_button = mo.ui.button(
         value=False,
@@ -46,7 +52,7 @@ def _():
         label="Toggle % / Absolute Y Axis",
     )
     scale_button
-    return alt, mo, scale_button
+    return (scale_button,)
 
 
 @app.cell
@@ -68,7 +74,7 @@ def _(mo, plot_df):
 
 
 @app.cell
-def _(alt, celltype_picker, plot_df, scale_button):
+def _(celltype_picker, plot_df, scale_button):
     core_celltypes_chart = (
         alt.Chart(plot_df)
         .transform_filter(
@@ -111,7 +117,7 @@ def _(alt, celltype_picker, plot_df, scale_button):
 
 
 @app.cell
-def _(alt, celltype_picker, plot_df, scale_button):
+def _(celltype_picker, plot_df, scale_button):
     core_celltypes_heatmap = (
         alt.Chart(plot_df)
         .transform_filter(
@@ -139,9 +145,75 @@ def _(alt, celltype_picker, plot_df, scale_button):
                     'grid': False
                 }
             }
-    )
+        )
     )
     core_celltypes_heatmap
+    return
+
+
+@app.cell
+def _(all_celltypes_df):
+    banksy_plot_df = (
+        dp.from_polars(
+            pl.read_csv(ALL_BANKSY_LABELS_TSV_FILEPATH, separator='\t')
+            .with_columns(
+                pl.concat_str(
+                    [
+                        pl.col("M").cast(pl.String),
+                        pl.col("lambda").cast(pl.String),
+                        pl.col("kN").cast(pl.String),
+                        pl.col("resolution").cast(pl.String),
+                    ],
+                    separator=".",
+                ).alias("param_set")
+            )
+        )
+        .inner_join(all_celltypes_df, on=col.CellID)
+        .count(col.CoreID, col.param_set, col.CellType, col.NicheID)
+        .ungroup()
+        .group_by(col.param_set, col.NicheID)
+        .mutate(pct=col.n / col.n.sum())
+        .ungroup()
+        .to_polars()
+    )
+    return (banksy_plot_df,)
+
+
+@app.cell
+def _(banksy_plot_df, celltype_picker, scale_button):
+    banksy_celltype_chart = (
+        alt.Chart(banksy_plot_df)
+        .transform_filter(
+            alt.FieldOneOfPredicate(
+                field="CellType",
+                oneOf=celltype_picker.value,
+            )
+        )
+        .mark_rect()
+        .encode(
+            x=alt.X(field='NicheID', type='nominal'),
+            y=alt.Y(field='CellType', type='nominal'),
+            color=alt.Color(
+                "pct:Q" if scale_button.value else "n:Q",
+                title="% Per Niche" if scale_button.value else "Count",
+                legend=alt.Legend(format=".0%" if scale_button.value else ",.0f"),
+                scale=alt.Scale(domainMin=0, nice=False)
+            ),
+            row='param_set:N', 
+            # row='CoreID:N',
+        )
+        .properties(
+            height=290,
+            width=700,
+            # width='container',
+            config={
+                'axis': {
+                    'grid': False
+                }
+            }
+        )
+    )
+    banksy_celltype_chart
     return
 
 

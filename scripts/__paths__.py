@@ -23,6 +23,6 @@ CORE_METADATA_TSV_FILEPATH         = INPUT_DATA_DIR / "core_metadata.tsv"
 GENE_METADATA_TSV_FILEPATH         = INPUT_DATA_DIR / "gene_metadata.tsv"
 
 # Generated results
-RESULTS_DIR        = PROJECT_ROOT / "results"
-NICHE_RESULTS_DIR  = RESULTS_DIR / "niche_results"
-BANKSY_RESULTS_DIR = NICHE_RESULTS_DIR / "method_Bankys"
+RESULTS_DIR                    = PROJECT_ROOT / "results"
+NICHE_RESULTS_DIR              = RESULTS_DIR / "niche_results"
+ALL_BANKSY_LABELS_TSV_FILEPATH = RESULTS_DIR / "Banksy_niche.assignments.tsv"
