@@ -13,3 +13,9 @@ tool.envs/VIMA/
 /logs/
 /results/
 /notebooks/layouts
+/tool.envs/SOAPy_st
+
+/.quarto/
+**/*.quarto_ipynb
+/Rplots.pdf
+/_site

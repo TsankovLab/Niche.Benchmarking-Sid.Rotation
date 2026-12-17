@@ -1,0 +1,43 @@
+project:
+  type: website
+  resources:
+    - "assets/"
+  render:
+    - "*.qmd"
+    - "!rv/"
+
+website:
+  search: true
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: notebooks/01_Composition_Analysis.qmd
+        text: Composition Analysis
+      - href: notebooks/02_Method_Comparison.qmd
+        text: Methods Comparison
+      - href: notebooks/03_Pateint_Level_Analysis.qmd
+        text: Patient-Level Analysis
+      - href: notebooks/END_Conclusions.qmd
+        text: Conclusion
+
+format:
+  html:
+    lightbox: true
+    df-print: paged
+    embed-resources: true
+    page-layout: full
+    toc: true
+    number_sections: true
+    code-fold: true
+    smooth-scroll: true
+    fig-width: 9
+    fig-height: 5
+    theme:
+      dark: darkly
+      light: flatly
+
+knitr: 
+  opts_chunk:
+    message: false
+    warning: false

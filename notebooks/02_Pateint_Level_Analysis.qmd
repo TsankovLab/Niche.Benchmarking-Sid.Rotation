@@ -1,0 +1,110 @@
+---
+title: Patient Level Analysis
+---
+
+{{< include _imports.qmd >}} 
+
+Get metadata for individual cores
+```{r get_core_data}
+cores_df <- load_core_metadata()
+```
+
+## Donor Demographics
+
+What is the distribution of sex, age, etc. by donor? how many cores per donor?
+```{r patient_demo_plots, fig.dim=c(12,5)}
+cores_df %>% 
+# first summarize data at the patient level
+group_by(across(c(-core_id))) %>% 
+count(name = 'n_cores') %>%
+ungroup() %>%
+mutate(leafID = glue('{donor_id}_{tissue}'))
+# now plot nested heatmap of several metrics across *patients* (not cores)
+make_full_heatmap(
+    nesting_vars = names(CATEGORICAL_PATIENT_FEATURE_COLOR_MAPS),
+    feature_color_maps = NUMERICAL_PATIENT_FEATURE_COLOR_MAPS,
+    label_column = 'leafID',
+    hspace = -0.3,
+    plot.margin = margin(0, 0, 0, 0),
+    legend.position = 'right',
+    # legend.title.align = 0.5,
+    legend.key.width  = unit(0.8, "cm"),
+    legend.key.height = unit(0.4, "cm"),
+    axis.text.x = element_text(angle=45, vjust=1, hjust=1),
+    axis.line.y = element_blank(),
+)
+```
+
+## Compare Niche Method Similarities
+
+Here we want to compare if the niche annotation from two different methods appear similar and where/how they differ.
+
+First to compare general similarity between pairs of niche annotations, we can use several metrics
+
+1. Adjusted Rand Index: Is the partition of cells together similar between annotations?
+1. Adjusted Mutual Information: Can you predict one annotation with the other well? if so they must be similar
+1. Freq distribution: 
+   1. Are the actual niche relative abundances similar? i.e. are cells spread out between niches, or do a few niches dominate?
+1. Niche composition similarity
+   1.  for each niche annotation (A_1, A_2) compute the celltype X niche frequency table where each 
+      column sums to 1 i.e. bind the celltype frequency columns for all niches together.
+   1. can compute Jensen-Shanon Distance
+1. Cross-tab similaritiy:
+   1. for each niche annotation (A_1, A_2) compute the niche X celltype frequency table, so all entries in the matrix together sum to 1
+   1. 
+   1. use optimal transport for dealing with different number of columns?
+
+## Mixed modelling of age vs core core composition
+
+- Each datapoint is a core, nested within donors. 
+- build mixed-model to predict cellular features using patient demographics
+  - predictors only vary between donors, so each datapoint (core) are pseudo-replicates
+    - this means that nesting is done at the donor level
+    - how? random intercepts? slopes? both? and is this still to co-linear?
+  - basic model format will be `y ~ intercept + age + PMI + sex + tissue + smoking_status + ethn`
+    - will test several `y` features, that are singular molecular phenotypes per core
+      - can test all niche abundances i.e. `%_cells_in_niche_i ~ predictors` for `i` in `{0..N}`
+      - should test celltype abundances as well i.e. `%_cells_of_type_j ~ predictors`
+
+Define how models are are built
+```{r build_models}
+all_model_results <- 
+    check_cached_results(
+        results_fnc = build_all_models,
+        results_file = ALL_MODEL_RESULTS_FILEPATH,
+        all_cell_frequencies_df = all_cell_frequencies_df,
+        core_metadata = load_core_metadata()
+    )
+```
+
+```{r plot_model_results}
+ALL_MODEL_RESULTS_FILEPATH %>%
+read_tsv() %>% 
+filter(abs(Estimate) < 20) %>% 
+{
+    ggplot(data = ., aes(x=outcome, y=Estimate, fill=variable)) +
+    geom_boxplot() +
+    facet_nested(Niche.method ~ variable) +
+    make_ggtheme() +
+    theme(
+        # axis.text.x=element_text(angle=45, hjust=1, vjust=1)
+        axis.text.x = element_blank()
+    )
+}
+```
+
+## Mixed Model Permutations 
+
+Ok, now look at parameter-specific p-value distributions after permuting the outcomes across cores to see if the size and significance of age is abnormal
+
+```{r run_mixed_permutations}
+```
+
+## sccomp
+
+More explicit statistical comparison of compositional features with the `sccomp` package
+Binary Factor analysis of cell annotations include core co-varaites directly?
+Can I use any outputs/statistics for the core-level mixed modelling? `sccomp_test()`?
+
+```{r run_sccomp}
+```

@@ -27,23 +27,8 @@ for tool in ./tool.envs/*.yml; do
 done
 ```
 
-## Running Notebooks
-
-I am using marimo, so notebooks can be run as follows
-```{bash}
-source ./pyenv/bin/activate
-uvx marimo edit ${NOTEBOOK}
-```
-
-
 ## Input Data Description
 
 All the input data from the [clock paper](https://www.nature.com/articles/s41467-026-75427-5#Sec39) was downloaded [zenodo page](https://zenodo.org/records/20144720)
+The raw xenium data needed for VIMA for fingerprint generation was taken from the WD-2 hard-drive.
 
-```{bash}
-# Uncled Xenium data object
-/sc/arion/projects/Tsankov_Normal_Lung/users/venkav09/snc-atlas/data/LungData_newv_rscv2.h5ad
-# celltype labels per core from Vignesh
-/sc/arion/projects/Tsankov_Normal_Lung/users/venkav09/normal_lung_aging_xenium/celltype_final_withneutrophil/
-/sc/arion/projects/Tsankov_Normal_Lung/data/xenium/adata_all_slides_merged.h5ad
-```

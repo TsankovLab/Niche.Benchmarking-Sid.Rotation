@@ -1,0 +1,17 @@
+```{r knitr_options}
+#| context: setup
+#| include: false
+
+library(knitr)
+knitr::opts_chunk$set(
+    warning=FALSE,
+    # dev=c('png', 'pdf', 'svg'),
+    dev=c('png'),
+    dpi=300
+)
+# Load dependencies and functions
+library(here)
+source(here('scripts', 'imports.R'))
+library(knitr) # for kable rendering
+plan(multisession, workers=availableCores())
+```

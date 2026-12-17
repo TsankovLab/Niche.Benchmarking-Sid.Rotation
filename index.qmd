@@ -1,0 +1,8 @@
+---
+title: Tsankov Rotation Work
+subtitle: Comparison of Niche Annotation Methods in Lung Spatial Transcriptomics Data
+authors: Siddharth Reed
+---
+
+- [Github](https://github.com/TsankovLab/Niche.Benchmarking-Sid.Rotation)
+- [Presentation Slides](https://docs.google.com/presentation/d/12xzAJ3tTGrPedz8E2ANBaDLw3m838aqqxYSArs96Jk8/edit?usp=sharing)
