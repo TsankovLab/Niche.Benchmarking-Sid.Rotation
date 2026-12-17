@@ -3,10 +3,9 @@
 
 # Params that will never change across projects
 MARIMO_PORT=2178
-# REMOTE_USER="reeds05"
 REMOTE_USER="${USER}"
 REMOTE_HEAD="minerva13.hpc.mssm.edu"
-LOG_DIR="${HOME}/logs"
+LOG_DIR="./logs"
 DEFAULT_BUNDLE="expr"
 
 # project specific param defaults
@@ -34,34 +33,49 @@ apply_bundle() {
             JOB_CORES=1
             JOB_MEM=1
             JOB_TIME="1:00"
+            JOB_GPUS=""
             ;;
         smol)
             JOB_QUEUE="express"
             JOB_CORES=3
             JOB_MEM=1
             JOB_TIME="3:00"
+            JOB_GPUS=""
             ;;
         expr) 
             JOB_QUEUE="express"
             JOB_CORES=10
             JOB_MEM=2
             JOB_TIME="8:00"
+            JOB_GPUS=""
+            ;;
+        vima)
+            JOB_QUEUE="gpu"
+            JOB_CORES=4
+            JOB_MEM=$((128 / ${JOB_CORES})) # from Deqian
+            JOB_TIME="12:00"
+            JOB_GPUS="num=1 -R a100"
+            JOB_VENV="/sc/arion/projects/Tsankov_Normal_Lung/Niche.Benchmarking-Sid.Rotation/tool.envs/VIMA"
             ;;
         dashboard) 
             JOB_QUEUE="express"
             JOB_CORES=10
             JOB_MEM=1
             JOB_TIME="1:00"
+            JOB_GPUS=""
             ;;
         *)
             echo "Invalid bundle: ${bundle}" && help && exit 1
             ;;
     esac
+    # JOB_RUSAGE="rusage[mem=${JOB_MEM}GB] span[hosts=1]"
 }
 
 make_job_script() {
-    source ${JOB_VENV}/bin/activate
+    module load miniforge3
+    conda activate ${JOB_VENV}
     py_version=$(python --version | cut -d' ' -f2 | cut -d'.' -f-2)
+    env_py_path="$(readlink -e ${JOB_VENV}/lib/python${py_version}/site-packages/)"
     echo "#!/bin/bash 
 #BSUB -J ${JOB_NAME}
 #BSUB -P ${JOB_PROJECT}
@@ -69,21 +83,23 @@ make_job_script() {
 #BSUB -e ${LOG_DIR}/${JOB_NAME}.err  
 #BSUB -W ${JOB_TIME}
 #BSUB -q ${JOB_QUEUE}
-#BSUB -R rusage[mem=${JOB_MEM}GB] span[hosts=1]
+#BSUB -R span[hosts=1]
+#BSUB -R rusage[mem=${JOB_MEM}GB]
 #BSUB -n ${JOB_CORES}
 #BSUB -cwd ${NOTEBOOK_DIR}
 
+# #BSUB -R ${JOB_RUSAGE}
+# #BSUB -gpu ${JOB_GPUS}
 # Set your temp directory as the re_scratch folder
 export TMPDIR="/sc/arion/scratch/${REMOTE_USER}/"
+module load proxies/1
 # Activate marimo env
-ml proxies/1
 module load miniforge3
 conda deactivate
-source ${JOB_VENV}/bin/activate
-export PYTHONPATH=\"$(readlink -e ${JOB_VENV}/lib/python${py_version}/site-packages/):$PYTHONPATH\"
-# open list of notebooks to edit
+conda activate ${JOB_VENV}
+export PYTHONPATH=\"${env_py_path}:${PYTHONPATH}\"
+# open marimo server in notebook directory, can switch between + add notebooks easily
 cd ${NOTEBOOK_DIR}
-# marimo ${MARIMO_CMD} --sandbox --headless --host 0.0.0.0 --port ${MARIMO_PORT} --no-token
 marimo ${MARIMO_CMD} --headless --host 0.0.0.0 --port ${MARIMO_PORT} --no-token" 
 }
 
@@ -107,6 +123,7 @@ request_job() {
             t) JOB_TIME="${OPTARG}" ;;
             c) JOB_CORES="${OPTARG}" ;;
             e) JOB_VENV="$(readlink -e "${OPTARG}")" ;;
+            # e) JOB_VENV="${OPTARG}" ;;
             h) help && exit 0 ;;
         esac
     done
@@ -117,9 +134,7 @@ request_job() {
         NOTEBOOK_DIR="$(readlink -e "${1}")"
     fi
     echo "${NOTEBOOK_DIR}"
-    # [[ -z "${notebook_name}" ]] && echo "Must supply notebook name" && exit 1
     # launch job running headless marimo pointed at the desire notebook 
-    # JOB_NAME="$(date +'%Y.%m.%d_%H:%M')-marimo-${notebook_name}"
     JOB_NAME="$(date +'%Y.%m.%d_%H:%M')-marimo"
     script_file="$(mktemp)"
     make_job_script >| ${script_file}
@@ -141,23 +156,6 @@ request_job() {
         # access_token="$(bpeek -J "${JOB_NAME}" | grep -o 'access_token=.*$' | head -1 | cut -d'=' -f2)"
         sleep 2
     done
-    # wait untill job actually starts to fetch info
-    # bwait -w "started(${JOB_NAME})" && sleep 1 # wait for marimo job to actually start
-    # while :; do
-    #     job_status=$(bjobs -noheader -o stat -J "${JOB_NAME}" 2> /dev/null || exit 1)
-    #     case "${job_status}" in
-    #         RUN) 
-    #             # peek last job to get marimo access token
-    #             # access_token=""
-    #             # while [[ -z "${access_token}" ]]; do
-    #             #     access_token="$(bpeek -J "${JOB_NAME}" | grep -o 'access_token=.*$' | head -1 | cut -d'=' -f2)"
-    #             #     sleep 1
-    #             # done
-    #             break 
-    #             ;;
-    #     esac
-    #     sleep 1
-    # done
     # get which node the job is running on, needed for ssh port fwd
     # print ssh cmd to run on my local machine to connect to the compute node so the notebook works
     echo "ssh -N -L 127.0.0.1:${LOCAL_PORT}:0.0.0.0:${MARIMO_PORT} -J ${REMOTE_USER}@${REMOTE_HEAD} ${REMOTE_USER}@${REMOTE_NODE}"

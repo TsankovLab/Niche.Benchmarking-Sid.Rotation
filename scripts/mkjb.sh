@@ -5,7 +5,7 @@ help() {
     echo "launch and interactive job with bsub
     Usage: $0 [OPTIONS]
     -p  proj     project name
-    -p  preset   use a bundled set options defined as a named preset 
+    -b  bundle   use a bundled set options defined as a named preset 
     -q  queue    which queue to launch the job on 
     -c  cores    number of cores to request
     -m  mem      how much RAM to request in Gb
@@ -37,10 +37,10 @@ apply_preset() {
 
 request_job() {
     apply_preset "sm_int"
-    while getopts "q:m:t:c:p:h" arg; do
+    while getopts "q:m:t:c:b:p:h" arg; do
         case $arg in
-            p) apply_preset "${OPTARG}" ;;
-            a) PROJ="${OPTARG}" ;;
+            b) apply_preset "${OPTARG}" ;;
+            p) PROJ="${OPTARG}" ;;
             q) JOB_QUEUE="${OPTARG}" ;;
             m) JOB_MEM="${OPTARG}" ;;
             t) JOB_TIME="${OPTARG}" ;;
