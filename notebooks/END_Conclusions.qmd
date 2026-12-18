@@ -2,3 +2,23 @@
 title: Conclusions
 ---
 
+## Possible Extensions 
+
+### Mixed Model Permutations 
+
+Ok, now look at parameter-specific p-value distributions after permuting the outcomes across cores to see if the size and significance of age is abnormal
+
+### sccomp
+
+More explicit statistical comparison of compositional features with the `sccomp` package
+Binary Factor analysis of cell annotations include core co-varaites directly?
+Can I use any outputs/statistics for the core-level mixed modelling? `sccomp_test()`?
+
+### Immune-Specific Analyses
+
+Repeat most analyses, but with limiting cells only to those that are some kind of immune cell
+
+### Incorporate Celltype Similarities
+
+Use phylogenic methods or general clustering of the expression matrix to define a similarity matrix for celltypes. 
+This can act as weights for our diversity and similarity analyses, since immune vs non-immune cells are different.

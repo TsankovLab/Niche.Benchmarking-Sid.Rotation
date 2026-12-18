@@ -1,5 +1,5 @@
 ---
-title: Summarizing and Comparing Relative Abundance Vectors
+title: Summarizing Relative Abundances of Cores
 ---
 
 {{< include _imports.qmd >}} 
@@ -8,86 +8,58 @@ Compute summary stats from cell grouping frequencies
 ```{r load_cell_frequencies_summaries}
 all_freq_summaries_df <- 
     load_all_frequency_summaries(
-        force_redo=FORCE_REDO,
-        all_cell_frequencies_df = all_cell_frequencies_df
+        force_redo=FALSE,
+        all_cell_frequencies_df=load_all_cell_frequencies(force_redo=FALSE)
     )
 all_freq_summaries_df
 ```
 
 ## Diversity Metrics 
 
-We can compute the diversity of niches (by celltype) and celltypes (by niche) across both sets of groups.
-Here "diverse" is quantified by specific metrics computed from each frequency vector $f$ for each annotation
-Using our definition of diversity, are most niches "diverse" or more cell-type specific?
-Similarly for celltypes, which ones are niche-specific and which ones are found across niches?
-For all cores, use the niche + celltype annotations to compute the relative abundances of all groups.
-We can also compute summary metrics over these relative abundances e.g. shannon diversity, is the core biased towards one dominant niche or celltype? or is it "diverse"?
-
-### Global Diversity {#sec:global-diversity}
-
-## Between-Core Comparisons
-
-Since we can group cells by core we can compare frequency patterns between cores. 
-The simplest thing first is to just compare relative abundances across annotations, do they seem to change drastically? 
-
-## Compare Niche + CellType diversities across cores
-
-Now we can apply our diversity analyis at the level of cores i.e. are there any cores that are espescially "diverse", either by niche or celltype?
+For each core, we compute each of the following summary statistics and plot the distributions.
+Are there differences in methods interms of how diverse cores are in terms of Niche or Celltype composition? 
+Do these distributions vary across niche methods?
 
 ```{r plot_summaries}
-#| eval: false
-#| output: 'asis'
-#| fig-width: 8
+#| fig-width: 10
+#| fig-height: 5
 
-all_summaries_df %>% 
-    mutate(`-log10 chisq.p` = -log10(chisq.p)) %>% 
-    select(-c(chisq.p)) %>% 
-    filter(core_id != 'global') %>%
-    filter(summary_stat != 'n_groups') %>% 
-    # filter(summary_stat != 'entropy_mm') %>% 
+all_freq_summaries_df %>% 
+filter(core_id != 'global') %>% 
+{
     {
         ggplot(
             data = .,
-            aes(x='annotation', y=stat_value, fill=Niche.Method)
+            aes(
+                x = annotation.method,
+                y = value,
+                fill = annotation.method
+            )
         ) +
         geom_boxplot() +
-        geom_point(
-            data = . %>% filter(core_id == 'global'),
-            mapping = aes(x=core_id, y=stat_value, color=Niche.Method),
-            size = 2, 
-            alpha = 0.7
-        ) +
+        # geom_point(
+        #     data = all_freq_summaries_df %>% filter(core_id == 'global'),
+        #     aes(color = annotation.method),
+        #     size = 2, 
+        #     alpha = 0.7,
+        #     show.legend = FALSE
+        # ) +
         # create nested facets for the hetmap to groups samples using categorical variables
         facet_nested(
-            formula('summary_stat ~ annotation'),
+            # formula('feature ~ .'),
+            formula('~ feature'),
             scales = 'free_y',
-            # space = 'free_y'
+            independent = 'y'
         ) +
-        scale_x_discrete(expand = c(0, 0)) +
-        # color this heatmap with the specified heat palette 
+        # scale_x_discrete(expand = c(0, 0, 0, 0)) +
         make_ggtheme() +
         theme(
             axis.title = element_blank(),
-            # axis.text.x=element_text(angle=45, hjust=1, vjust=1)
-            axis.text.x =  element_blank()
+            axis.text.x = element_blank()
+            # axis.text.y = element_blank(),
+            # axis.text.x = element_text(angle=45, hjust=1, vjust=1)
         )
     }
+}
 ```
 
-### Granular Core Diversities
-
-Even further, lets calculate niche diversity and celltype diversity *per* core, like we did in @ref(sec:global-diversity) .
-
-How much these metrics vary across cores at all? 
-Does the same niche vary in total celltype diversity across cores?
-Do celltypes vary which niches they dominate across cores?
-
-## Compare Annotation Methods
-
-Now, looking at the entire dataset, we can compare the niche annotations from different methods to see how similar they are and how similar their celltype abundances.
-
-We can also compare the differences between the joint annotations of each niche with celltype
-
-## VIMA Patch Analysis
-
-Plot cell feature distributions per patch

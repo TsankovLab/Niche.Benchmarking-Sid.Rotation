@@ -8,10 +8,6 @@ suppressPackageStartupMessages({
     library(glue)
     library(forcats)
     # library(lubridate)
-    library(vegan)
-    library(entropy)
-    library(lme4)
-    # library(broom.mixed)
 })
 
 ############################################################
@@ -239,7 +235,8 @@ pivot_assignments_for_plotting <- function(all_cell_assignments_df){
         delim='|||',
         names=c('annotation', 'annotation.params'),
         too_few='align_start'
-    )
+    ) %>%
+    mutate(annotation.params=ifelse(annotation == 'CellType', 'From Vignesh', annotation.params))
 }
 
 ############################################################
@@ -395,18 +392,14 @@ compute_proportions <- function(
 }
 
 compute_cell_frequencies <- function(subset_df, ...){
-    celltype_core_freqs <- 
-        subset_df %>% 
-        compute_proportions('CellType', ...)
     niche_core_freqs <- 
         subset_df %>% 
-        compute_proportions('Niche', ...)
+        compute_proportions('Niche')
     joint_core_freqs <- 
         subset_df %>% 
         mutate(Joint = glue('{Niche} + {CellType}')) %>% 
-        compute_proportions('Joint', ...)
+        compute_proportions('Joint')
     bind_rows(
-        celltype_core_freqs,
         niche_core_freqs,
         joint_core_freqs
     )
@@ -422,6 +415,12 @@ compute_all_cell_frequencies <- function(all_cell_assignments_df, ...){
                 'Niche.Method',
                 'Niche.Params'
             )
+    ) %>%
+    # Celltype freqs, same across methods, so avoid redundant computations
+    bind_rows(
+        all_cell_assignments_df %>% 
+        distinct(CellID, core_id, CellType) %>% 
+        compute_proportions('CellType')
     )
 }
 
@@ -431,102 +430,13 @@ load_all_cell_frequencies <- function(force_redo=FALSE, ...){
         force_redo=force_redo,
         results_fnc=compute_all_cell_frequencies,
         ...
-    )
-}
-
-############################################################
-# Summarize Frequency Vectors
-############################################################
-compute_frequency_summaries <- function(subset_df, ...){
-    subset_df %>%
-    left_join(
-        # global frequencies for chiq test
-        subset_df %>% 
-        filter(core_id == 'global') %>%
-        dplyr::rename('global.expectation' = freq) %>%
-        select(annotation, annotation.group, global.expectation),
-        by = c('annotation.group', 'annotation')
     ) %>% 
-    group_by(
-        annotation,
-        core_id # include the "global" group for all cores together
-    ) %>%
-    add_count() %>% 
-    filter(n > 1) %>% 
-    summarize(
-        n_groups          = n_distinct(annotation.group),
-        entropy_mm        = entropy.MillerMadow(freq),
-        diversity.shannon = vegan::diversity(freq, index = 'shannon'),
-        diversity.simpson = vegan::diversity(freq, index = 'simpson'),
-        chisq.p           = chisq.test(freq, global.expectation)$p.value,
-        .groups = 'drop'
-    ) %>%
-    pivot_longer(
-        -c(core_id, annotation),
-        names_to = 'summary_stat',
-        values_to = 'stat_value'
-    )
-}
-
-compute_all_frequency_summaries <- function(all_cell_frequencies_df, ...){
-    all_cell_frequencies_df %>%
-    nest_and_compute_results(
-        summary_fnc = compute_frequency_summaries,
-        group_col = 'core_id',
-        grouping_cols = 
-            c(
-                'Niche.Method',
-                'Niche.Params'
-            )
-    )
-}
-
-load_all_frequency_summaries <- function(force_redo=FALSE, ...){
-    check_cached_results(
-        results_file=ALL_CELL_FREQUENCY_SUMMARIES_FILEPATH,
-        force_redo=force_redo,
-        results_fnc=compute_all_frequency_summaries,
-        ...
-    )
-}
-
-############################################################
-# Build models to predict compositional features from core demographics
-############################################################
-build_all_models <- function(
-    all_cell_frequencies_df,
-    all_summaries_df,
-    core_metadata,
-    ...){
-    all_cell_frequencies_df %>% 
-    dplyr::rename('y' = freq) %>% 
-    filter(y > 0) %>%
-    nest(ys = -c(Niche.Method, annotation, annotation.group)) %>% 
-    bind_rows(
-        all_summaries_df %>% 
-        dplyr::rename('annotation.group' = summary_stat, 'y' = stat_value) %>% 
-        nest(ys = c(core_id, y))
-    ) %>% 
-    mutate(nrows=pmap_int(.l=list(ys), .f=~ nrow(.x))) %>% 
-    filter(nrows > 20) %>% 
-    select(-c(Niche.Params)) %>% 
+    filter(freq > 0) %>% 
     mutate(
-        modelling = 
-            future_pmap(
-                .l=.,
-                .progress = TRUE,
-                .f=
-                    function(ys, core_metadata, ...){
-                        inner_join(ys, core_metadata, by = 'core_id') %>% 
-                        lmer(y ~ age + sex + tissue + PMI + (1 | donor_id), data=.) %>% 
-                        summary() %>%
-                        coef() %>%
-                        as.data.frame() %>% 
-                        rownames_to_column('variable') %>%
-                        tibble()
-                    },
-                core_metadata = core_metadata
-        )
-    ) %>%
-    unnest(modelling)
+        annotation.method = ifelse(annotation == 'CellType', 'CellType', Niche.Method),
+        annotation.params = ifelse(annotation == 'CellType', 'default',  Niche.Params),
+        cell_scale = ifelse(core_id == 'global', 'All Cores', 'Per Core')
+    ) %>% 
+    select(-c(Niche.Method, Niche.Params))
 }
+

@@ -50,378 +50,6 @@ make_ggtheme <- function(...){
     )
 }
 
-build_axis_fnc <- function(
-    figure,
-    scale.mode,
-    scale.axis,
-    limits){
-    # fetch axis data to check if data is discerete or not
-    scale.data <- rlang::eval_tidy(rlang::quo_squash(figure@mapping[[scale.axis]]), figure@data)
-    # Determine axis type
-    axis.type <- 
-        case_when(
-            scale.mode == 'pct'      ~ 'continuous', # percentage
-            scale.mode == 'm'        ~ 'continuous', # large numbers
-            scale.mode == 'mb'       ~ 'continuous', # larger numbers in megabases
-            scale.mode == 'log10'    ~ 'log10',
-            is.character(scale.data) ~ 'discrete',
-            is.factor(scale.data)    ~ 'discrete',
-            scale.mode == 'discrete' ~ 'discrete',
-            # scale.mode == 'binned'   ~ 'binned',
-            scale.mode == ''         ~ 'continuous'
-        )
-    # build axis scaling functiona name for ggplot2 and eval to return function object
-    glue('scale_{scale.axis}_{axis.type}') %>%
-    as.symbol() %>%
-    eval()
-
-}
-
-scale_axis <- function(
-    figure,
-    scale.axis='x',
-    scale.mode='',
-    log.base=10,
-    axis.label.accuracy=0.1,
-    n.breaks=NULL,
-    limits=NULL,
-    expand=c(0.00, 0.00, 0.00, 0.00),
-    ...){
-    # figure out which axis function to call
-    axis_fnc <- 
-        build_axis_fnc(
-            figure=figure,
-            scale.axis=scale.axis,
-            scale.mode=scale.mode,
-            limits=limits
-        )
-    # Set axis scaling/labeling based on scale.mode argument
-    # Scaling for percentages
-    if (scale.mode == 'pct') {
-        figure +
-        axis_fnc(
-            expand=expand,
-            n.breaks=n.breaks,
-            limits=limits,
-            labels=label_percent(),
-            ...
-        )
-    # Human scaling for large numbers e.g. 1K, 1M, 1B
-    } else if (scale.mode == 'm') {
-        figure +
-        axis_fnc(
-            expand=expand,
-            n.breaks=n.breaks,
-            limits=limits,
-            labels=
-                label_number(
-                    scale_cut=cut_short_scale(),
-                    accuracy=axis.label.accuracy
-                ),
-            ...
-        )
-    # Human scaling in bytes e.g. 1Kb, 1Mb, 1Gb. 
-    # Useful for genomic coordinates + sizes 
-    } else if (scale.mode == 'mb') {
-        figure +
-        axis_fnc(
-            expand=expand,
-            n.breaks=n.breaks,
-            limits=limits,
-            labels=
-                label_bytes(
-                    units="auto_si",
-                    accuracy=axis.label.accuracy
-                ),
-            ...
-        )
-    # log scale + include minor ticks, uses base 10 by default
-    } else if (scale.mode == 'log') {
-        figure +
-        axis_fnc(
-            expand=expand,
-            limits=limits,
-            guide='axis_logticks',
-            labels=
-                label_log(
-                    base=log.base,
-                    digits=max(1, -log10(axis.label.accuracy)),
-                    signed=FALSE
-                ),
-            ...
-        )
-    # Discrete set of labeld i.e. DEL,WT
-    } else if (scale.mode == 'discrete') {
-        figure +
-        axis_fnc(expand=expand)
-    # No scaling, just set limits and label rounding
-    } else if (scale.mode == '') {
-        if (is.null(limits)) {
-            figure + 
-            axis_fnc(
-                expand=expand,
-                labels=
-                    function(x) {
-                        format(x, digits=max(1, -log10(axis.label.accuracy)))
-                    }
-            )
-        } else {
-            figure + 
-            axis_fnc(
-                limits=limits,
-                expand=expand,
-                ...
-            )
-        }
-    }
-}
-
-make_facet_formula <- function(
-    figure,
-    facet.group=NULL,
-    facet.col=NULL,
-    facet.row=NULL,
-    facet.nrow=NULL,
-    facet.ncol=NULL,
-    ...){
-    if (!is.null(facet.col) & !is.null(facet.row)) {
-        paste(
-            paste(facet.row, collapse=' + '),
-            paste(facet.col, collapse=' + '),
-            sep=' ~ '
-        ) %>%
-        formula()
-    } else if (!is.null(facet.row)) {
-        formula(glue('{paste(facet.row, collapse=" + ")} ~ .'))
-    } else if (!is.null(facet.col)) {
-        formula(glue('~ {paste(facet.col, collapse=" + ")}'))
-    } else if (!is.null(facet.group)) {
-        formula(glue('~ {paste(facet.group, collapse=" + ")}'))
-    } else {
-        return(NULL)
-        # stop(glue('Invalid faceting variable selection: {facet.group}. {facet.col}, {facet.row}'))
-    }
-}
-
-add_faceting <- function(
-    figure,
-    scales='fixed',
-    space='fixed',
-    independent=FALSE,
-    ragged='none',
-    drop=TRUE,
-    axes='margins',
-    # margins='none',
-    # solo_line=TRUE,
-    # axes=FALSE,
-    # trim_blank=TRUE,
-    facet.group=NULL,
-    facet.col=NULL,
-    facet.row=NULL,
-    facet.nrow=NULL,
-    facet.ncol=NULL,
-    ...){
-    faceting.formula <- 
-        make_facet_formula(
-            facet.group=facet.group,
-            facet.col=facet.col,
-            facet.row=facet.row,
-            facet.nrow=facet.nrow,
-            facet.ncol=facet.ncol
-        )
-    # Facet as specified
-    if (!is.null(facet.group)) {
-        figure <- 
-            figure +
-            # facet_wrap(
-            facet_wrap2(
-                vars(!!sym(facet.group)),
-                nrow=facet.nrow,
-                ncol=facet.ncol,
-                scales=scales, 
-                axes=independent,
-                # drop=drop,
-                # space=space,
-                ...
-            )
-    } else {
-        if (ragged == 'r') {
-            figure <- 
-                figure +
-                facet_ragged_rows(
-                    cols=vars(!!sym(facet.col)),
-                    rows=vars(!!sym(facet.row)),
-                    scales=scales,
-                    axes=axes,
-                    ...
-                )
-        } else if  (ragged == 'c') {
-            figure <- 
-                figure +
-                facet_ragged_cols(
-                    cols=vars(!!sym(facet.col)),
-                    rows=vars(!!sym(facet.row)),
-                    scales=scales,
-                    axes=axes,
-                    ...
-                )
-        } else {
-            figure <- 
-                figure +
-                facet_nested(
-                    faceting.formula,
-                    scales=scales, 
-                    space=space,
-                    independent=independent,
-                    drop=drop,
-                    # solo_line=solo_line,
-                    # axes=axes,
-                    # trim_blank=trim_blank,
-                    ...
-                )
-        }
-    }
-    figure
-}
-
-post_process_plot <- function(
-    figure,
-    plot.elements=NULL,
-    theme.obj=NULL,
-    scales='fixed',
-    space='fixed',
-    facet.ragged='none',
-    independent=FALSE,
-    drop=TRUE,
-    # axes='margins',
-    margins=FALSE,
-    facet.row=NULL,
-    facet.nrow=NULL,
-    facet.col=NULL,
-    facet.ncol=NULL,
-    facet.group=NULL,
-    x.scale.mode='',
-    x.log.base=10,
-    x.axis.label.accuracy=0.1,
-    x.n.breaks=NULL,
-    x.limits=NULL,
-    x.expand=c(0.00, 0.00, 0.00, 0.00),
-    y.scale.mode='',
-    y.log.base=10,
-    y.axis.label.accuracy=0.01,
-    y.n.breaks=NULL,
-    y.limits=NULL,
-    y.expand=c(0.00, 0.00, 0.00, 0.00),
-    color.scale.mode='',
-    color.log.base=10,
-    color.axis.label.accuracy=0.1,
-    color.n.breaks=NULL,
-    color.limits=NULL,
-    color.expand=c(0.00, 0.00, 0.00, 0.00),
-    fill.scale.mode='',
-    fill.log.base=10,
-    fill.axis.label.accuracy=0.1,
-    fill.n.breaks=NULL,
-    fill.limits=NULL,
-    fill.expand=c(0.00, 0.00, 0.00, 0.00),
-    # linetype.scale.mode='',
-    # linetype.log.base=10,
-    # linetype.axis.label.accuracy=0.1,
-    # linetype.n.breaks=NULL,
-    # linetype.limits=NULL,
-    # linetype.expand=c(0.00, 0.00, 0.00, 0.00),
-    ...){
-    figure %>% 
-    add_faceting(
-        scales=scales,
-        space=space,
-        independent=independent,
-        ragged=facet.ragged,
-        # axes=axes,
-        drop=drop,
-        # margins=margins,
-        facet.row=facet.row,
-        facet.col=facet.col,
-        facet.group=facet.group,
-        facet.nrow=facet.nrow,
-        facet.ncol=facet.ncol
-    ) %>% 
-    # Set x-axis scaling (log, Mb, percent etc.)
-    scale_axis(
-        scale.axis='x',
-        scale.mode=x.scale.mode,
-        log.base=x.log.base,
-        axis.label.accuracy=x.axis.label.accuracy,
-        n.breaks=x.n.breaks,
-        limits=x.limits,
-        expand=x.expand
-    ) %>%
-    # Set y-axis scaling (log, Mb, percent etc.)
-    scale_axis(
-        scale.axis='y',
-        scale.mode=y.scale.mode,
-        log.base=y.log.base,
-        axis.label.accuracy=y.axis.label.accuracy,
-        n.breaks=y.n.breaks,
-        limits=y.limits,
-        expand=y.expand
-    ) %>% 
-    # Set color scaling (log, Mb, percent etc.)
-    {
-        if ('color' %in% names(figure@mapping)) {
-            scale_axis(
-                figure=.,
-                scale.axis='color',
-                scale.mode=color.scale.mode,
-                log.base=color.log.base,
-                axis.label.accuracy=color.axis.label.accuracy,
-                n.breaks=color.n.breaks,
-                limits=color.limits,
-                expand=color.expand
-            )
-        } else {
-            .
-        }
-    } %>% 
-    # Set fill scaling (log, Mb, percent etc.)
-    {
-        if ('fill' %in% names(figure@mapping)) {
-            scale_axis(
-                figure=.,
-                scale.axis='fill',
-                scale.mode=fill.scale.mode,
-                log.base=fill.log.base,
-                axis.label.accuracy=fill.axis.label.accuracy,
-                n.breaks=fill.n.breaks,
-                limits=fill.limits,
-                expand=fill.expand
-            )
-        } else {
-            .
-        }
-    } %>% 
-    # Add theme elements, as either an object or individual args
-    {
-        if (!is.null(theme.obj)) {
-            . + theme.obj
-        } else {
-            . + make_ggtheme() + theme(...)
-        } 
-    } %>% 
-    # Add extra elements
-    {
-        if (!is.null(plot.elements)) {
-            purrr::reduce(
-                .x=plot.elements,
-                .f=function(x, y) { x + y },
-                .init=.
-            )
-        } else {
-            .
-        }
-    }
-}
-
 ###################################################
 # Modified quartabs render_tabset() function
 ###################################################
@@ -696,7 +324,7 @@ make_single_heatmap_row <- function(
         # ) +
         # geom_text(
         #     aes(label = .[[feature_variable]]),
-        #     fontface = "bold",
+       #     fontface = "bold",
         #     colour   = "white",
         #     size     = text_size
         # ) +
@@ -776,15 +404,102 @@ make_full_heatmap <- function(
     )
 }
 
+plot_cell_feature_distributions <- function(
+    plot_df,
+    annotation,
+    annotation.params,
+    ...){
+    plot_df %>%
+    {
+        ggplot(
+            data = .,
+            aes(
+                x=annotation.group,
+                y=value
+            )
+        ) +
+        geom_boxplot() +
+        facet_grid(
+            rows=vars(feature),
+            scales='free_y'
+        ) +
+        geom_hline(
+            data = 
+                . %>% 
+                group_by(feature) %>% 
+                summarize(mean=mean(value)),
+            aes(yintercept=mean),
+            linetype='dashed',
+            linecolor='red',
+            linewidth=0.5
+        ) +
+        labs(
+            title = annotation,
+            subtitle = annotation.params
+        ) +
+        make_ggtheme() +
+        theme(
+            axis.text.x = element_text(angle=45, hjust=1, vjust=1),
+            axis.title = element_blank()
+        )
+    }
+}
+
+plot_cells_spatial <- function(
+    plot_df,
+    annotation,
+    annotation.params,
+    ...){
+    group_names <- levels(factor(plot_df$annotation.group))
+    cols <- Polychrome::palette36.colors(length(group_names))
+    names(cols) <- group_names
+    ggplot(
+        data = plot_df,
+        mapping = 
+            aes(
+                x = x_centroid,
+                y = y_centroid
+            )
+    ) +
+    geom_point(
+        aes(
+            color = annotation.group,
+            size = cell_area,
+            alpha = log1p_total_counts,
+        )
+    ) +
+    scale_color_manual(values = cols) +
+    scale_size_continuous(range = c(0.2, 2)) +
+    scale_alpha_continuous(range = c(0.05, 0.95)) +
+    facet_wrap(
+        ~ core_id, 
+        ncol = 10,
+        # nrow = 7,
+        scales = 'free'
+    ) +
+    labs(
+        title = annotation,
+        subtitle = annotation.params
+    ) +
+    make_ggtheme() +
+    theme(
+        legend.position = 'right',
+        strip.text = element_text(size=10),
+        legend.text = element_text(size=10),
+        axis.text = element_blank(),
+        axis.title = element_blank(),
+        axis.ticks = element_blank(),
+    )
+}
+
 make_basic_heatmap <- function(
     df,
     x_var,
     y_var,
     fill_var,
     palette='magma',
-    nest_formula=NULL,
-    text_size=1,
-    scales = 'free_x',
+    text_size=NULL,
+    nest_formula=NULL, nrow=NULL, ncol=NULL, space='fixed', scales='fixed',
     ...){
     df %>% 
     {
@@ -792,9 +507,10 @@ make_basic_heatmap <- function(
             data = ., 
             aes(x=.data[[x_var]], y=.data[[y_var]], fill=.data[[fill_var]])
         ) +
-        geom_tile(colour = "white") +
+        # geom_tile(colour = "white") +
+        geom_tile() +
         # create nested facets for the hetmap to groups samples using categorical variables
-        scale_x_discrete(expand = c(0, 0)) +
+        scale_x_discrete(expand = c(0, 0, 0, 0)) +
         # color this heatmap with the specified heat palette 
         scale_fill_viridis_c(
             option = palette,
@@ -807,25 +523,183 @@ make_basic_heatmap <- function(
             ...
         )
     } %>% 
-    # geom_shadowtext(
-    #     mapping  = aes(label = .data[[fill_var]]),
-    #     colour   = "white", # text colour (you could make this dynamic)
-    #     bg.color = "black",
-    #     fontface = "bold",
-    #     bg.r     = 0.25,
-    #     size     = text_size
-    # ) +
+    {
+        if (!is.null(text_size)) {
+            . +
+            geom_shadowtext(
+                mapping  = aes(label = .data[[fill_var]]),
+                colour   = "white", # text colour (you could make this dynamic)
+                bg.color = "black",
+                fontface = "bold",
+                bg.r     = 0.25,
+                size     = text_size
+            )
+        } else {
+            .
+        }
+    } %>% 
     {
         if (!is.null(nest_formula)) { 
             . + 
-            facet_nested(
-                nest_formula,
+            facet_wrap(
+                vars(!!sym(nest_formula)),
+                nrow=nrow,
+                ncol=ncol,
                 scales = scales,
-                space = 'free_x'
+                space = space
             )
         } else {
             .
         }
     }
+}
+
+plot_relative_abundance_heatmaps <- function(
+    plot_df,
+    cell_scale,
+    annotation,
+    annotation.method,
+    annotation.params,
+    ...){
+    if (annotation == 'Joint') {
+        plot_df <- 
+            plot_df %>% 
+            separate_wider_delim(
+                annotation.group,
+                delim = ' + ',
+                names=c('Niche', 'Celltype')
+            )
+        if (cell_scale == 'All Cores') {
+            relative_abundance_heatmap <- 
+                plot_df %>% 
+                make_basic_heatmap(
+                    x_var='Niche',
+                    y_var='Celltype',
+                    fill_var='value',
+                    text_size=1,
+                    axis.text.x=element_text(angle=45, hjust=1, vjust=1)
+                )
+        } else {
+            relative_abundance_heatmap <- 
+                plot_df %>% 
+                make_basic_heatmap(
+                    x_var='Niche',
+                    y_var='Celltype',
+                    fill_var='value',
+                    text_size=1,
+                    nest_formula='core_id', scales='fixed', nrow=10,
+                    axis.text.x=element_text(angle=45, hjust=1, vjust=1)
+                )
+        }
+    } else {
+        relative_abundance_heatmap <- 
+            plot_df %>% 
+            make_basic_heatmap(
+                x_var='annotation.group',
+                y_var='core_id',
+                fill_var='value',
+                scales='free_x',
+                axis.text.x=element_text(angle=45, hjust=1, vjust=1)
+            )
+    }
+    relative_abundance_heatmap +
+    labs(
+        title = annotation.method,
+        subtitle = annotation.params
+    )
+}
+
+plot_frequency_summaries <- function(
+    plot_df,
+    annotation,
+    annotation.method,
+    annotation.params,
+    ...){
+    plot_df %>% 
+    filter(core_id != 'global') %>% 
+    {
+        ggplot(
+            data = .,
+            aes(
+                x='annotation',
+                y=value,
+                fill=annotation.method
+            )
+        ) +
+        geom_boxplot() +
+        geom_point(
+            data = . %>% filter(core_id == 'global'),
+            mapping = aes(x=core_id, color='red'),
+            size = 2, 
+            alpha = 0.7
+        ) +
+        # create nested facets for the hetmap to groups samples using categorical variables
+        facet_nested(
+            formula('feature ~ .'),
+            scales = 'free_y'
+            # space = 'free_y'
+        ) +
+        scale_x_discrete(expand = c(0, 0, 0, 0)) +
+        labs(
+            title = annotation.method,
+            subtitle = annotation.params
+        ) +
+        # color this heatmap with the specified heat palette 
+        make_ggtheme() +
+        theme(
+            axis.title = element_blank(),
+            axis.text.x =  element_blank()
+            # axis.text.x=element_text(angle=45, hjust=1, vjust=1)
+        )
+    }
+}
+
+plot_core_similarity <- function(plot_df, ...){
+    ggplot(
+        plot_df,
+        aes(
+            x = core_id.x,
+            y = core_id.y,
+            fill = value
+        )
+    ) +
+    geom_tile() +
+    facet_nested(
+        formula('~ annotation.method + annotation.params'),
+        nest_line = element_line(colour = "black")
+    ) +
+    make_ggtheme() +
+    theme(
+        axis.title = element_blank(), 
+        axis.text.x = element_text(angle=45, hjust=1, vjust=1)
+    )
+}
+
+plot_model_results <- function(
+    plot_df,
+    annotation,
+    annotation.method,
+    annotation.params,
+    nrow=3,
+    ...){
+    ggplot(
+        data = plot_df,
+        aes(
+            x=model_outcome,
+            y=log.p.adjust,
+            fill=term
+        )
+    ) +
+    geom_col() +
+    # geom_smooth(method='lm') +
+    facet_grid(cols=vars(term)) +
+    # geom_boxplot() +
+    # facet_nested(Niche.method ~ variable) +
+    labs(
+        title = annotation.method,
+        subtitle = annotation.params
+    ) +
+    make_ggtheme() +
+    theme(axis.text.x=element_text(angle=45, hjust=1, vjust=1))
 }
 

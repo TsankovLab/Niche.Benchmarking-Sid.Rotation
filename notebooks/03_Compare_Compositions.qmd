@@ -1,0 +1,78 @@
+---
+title: Comparing Relative Abundances Between Cores
+---
+
+{{< include _imports.qmd >}} 
+
+Compare frequency vectors between groups across cores
+```{r load_cell_frequency_comparisons}
+all_freq_comparisons_df <- 
+    load_all_frequency_comparisons(
+        # force_redo=TRUE,
+        all_cell_frequencies_df=load_all_cell_frequencies(force_redo=FALSE)
+    )
+all_freq_comparisons_df
+```
+Now load the clustering similarity comparions, comparing the individual label sets
+```{r compute_clustering_similarities}
+all_cell_assignments_df <- 
+    load_all_cell_assigments(force_redo=FALSE) %>% 
+    pivot_assignments_for_plotting() %>%
+    select(-c(nucleus_count))
+annotation_similarities <- 
+    load_all_clustering_similarities(
+        # force_redo=TRUE,
+        all_cell_assignments_df = all_cell_assignments_df
+    )
+```
+
+## Between-Core Comparisons
+
+Since we can group cells by core we can compare frequency patterns between cores. 
+The simplest thing first is to just compare relative abundances across annotations, do they seem to change drastically? 
+
+```{r plot_core_similarities}
+#| output: 'asis'
+
+all_freq_comparisons_df %>% 
+    # nest(plot_df= -c(annotation, annotation.method, annotation.params, similarity.metric)) %>% 
+    nest(plot_df = -c(annotation, similarity.metric)) %>% 
+    mutate(
+        figures=
+            future_pmap(
+                .progress=TRUE,
+                .l=.,
+                .f=plot_core_similarity
+            )
+    ) %>% 
+    custom_render_tabset(
+        starting.hlevel=3,
+        tabset_vars=c('similarity.metric', 'annotation')
+    )
+```
+
+## Compare Annotation Methods
+
+Now, looking at the entire dataset, we can compare the niche annotations from different methods to see how similar they are and how similar their celltype abundances. 
+We compare similarity using the Adjusted Rand Index (higher = more similar)
+
+Similarity across all cells
+```{r compare_annotations_global}
+annotation_similarities %>% 
+    filter(core_id == 'global') %>%
+    select(similarity.metric, annotation.x, annotation.y, value) %>% 
+    arrange(annotation.y) %>%
+    pivot_wider(names_from=annotation.y, values_from=value) %>% 
+    arrange(annotation.x)
+```
+Mean similarity across cores
+```{r compare_annotations_mean_cores}
+annotation_similarities %>% 
+    filter(core_id != 'global') %>%
+    select(similarity.metric, annotation.x, annotation.y, core_id, value) %>% 
+    group_by(similarity.metric, annotation.x, annotation.y) %>% 
+    summarize(value = mean(value)) %>% 
+    arrange(annotation.y) %>%
+    pivot_wider(names_from=annotation.y, values_from=value) %>% 
+    arrange(annotation.x)
+```

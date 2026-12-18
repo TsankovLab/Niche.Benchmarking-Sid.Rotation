@@ -1,55 +1,46 @@
 ---
-title: Compositional Analysis
+title: Visualize Compositional Features of Cores
 ---
 
 {{< include _imports.qmd >}} 
 
 Here we load the data for assigning every cell to a celltype and to a niche, across all niche methods and parameter sets being evaluated.
 
-First load cell assigment and frequency data
+First load cell assigment and proportions
 ```{r load_cell_assignments}
 FORCE_REDO <- FALSE
+# FORCE_REDO <- TRUE
 all_cell_assignments_df <- 
-    load_all_cell_assigments(force_redo=FORCE_REDO) %>% 
-    pivot_assignments_for_plotting()
-total_cells <- length(unique(all_cell_assignments_df$CellID))
-total_samples <- length(unique(all_cell_assignments_df$core_id))
-```
-Compute relative abundances of celltypes/niches across cores and globally
-```{r load_cell_frequencies}
+    load_all_cell_assigments(force_redo=FORCE_REDO)
 all_cell_frequencies_df <- 
     load_all_cell_frequencies(
         force_redo=FORCE_REDO,
-        all_cell_assignments_df = all_cell_assignments_df
+        all_cell_assignments_df=all_cell_assignments_df
     ) %>% 
-    filter(freq > 0) %>% 
     pivot_longer(c(n_cells, freq), names_to='metric', values_to='value') %>% 
-    filter(core_id == 'global') %>% 
-    mutate(
-        annotation.method = ifelse(Niche.Method == 'Celltype', 'Celltype', Niche.Method),
-        annotation.params = ifelse(Niche.Method == 'Celltype', 'default', Niche.Params)
-    ) %>% 
-    select(-c(Niche.Method, Niche.Params)) %>% 
-    distinct(
-        annotation,
-        annotation.method,
-        annotation.group,
-        annotation.params,
-        core_id,
-        metric,
-        .keep_all=TRUE
-    ) %>% 
-    mutate(cell_scale = ifelse(core_id == 'global', 'All Cores', 'Per Core'))
+    filter(metric == 'freq')
+# check all frequency vectors sum to 1 (they do)
+# all_cell_frequencies_df %>%
+# group_by(annotation, annotation.method, annotation.params, core_id) %>%
+# summarize(value=sum(value)) %>% 
+# pull(value)
+all_cell_assignments_df <- 
+    all_cell_assignments_df %>% 
+    pivot_assignments_for_plotting() %>%
+    select(-c(nucleus_count))
+total_cells <- length(unique(all_cell_assignments_df$CellID))
+total_samples <- length(unique(all_cell_assignments_df$core_id))
 all_cell_frequencies_df
 ```
 
 ## Cell Feature Distributions
 
-How many cells per core? How big are they and how many nuclei do they have? Total Expression?
+What are the sizes and total expression of cells across niches and celltypes? Are specific niches composed of smaller or low-expression cells?
 ```{r plot_cell_features}
 #| fig-width: 10
-#| fig-height: 6
+#| fig-height: 10
 #| output: 'asis'
+# #| eval: false
 
 # Now plot correlation of SVs across datasets
 all_cell_assignments_df %>% 
@@ -59,56 +50,19 @@ all_cell_assignments_df %>%
         names_to='feature',
         values_to='value'
     ) %>% 
-    nest(
-        plot_df=
-            -all_of(
-                c(
-                    'Niche.Method',
-                    'Niche.Params'
-                )
-            )
-    ) %>% 
+    nest(plot_df=-all_of(c('annotation', 'annotation.params'))) %>% 
     mutate(
         figures=
             future_pmap(
                 .progress=TRUE,
                 .l=.,
-                .f=
-                    function(plot_df, ...){
-                        plot_df %>%
-                        {
-                            ggplot(
-                                data = .,
-                                aes(
-                                    x=core_id,
-                                    y=value
-                                )
-                            ) +
-                            geom_boxplot() +
-                            facet_grid(
-                                cols=vars(feature),
-                                scales='free_y'
-                            ) +
-                            geom_hline(
-                                data = 
-                                    . %>% 
-                                    group_by(feature) %>% 
-                                    summarize(mean=mean(value)),
-                                aes(yintercept=mean),
-                                linetype='dashed',
-                                linecolor='black',
-                                linewidth=0.5
-                            ) +
-                            make_ggtheme() +
-                            theme()
-                        }
-                    }
+                .f=plot_cell_feature_distributions
             )
     ) %>% 
     select(-c(plot_df)) %>% 
     custom_render_tabset(
         starting.hlevel=3,
-        tabset_vars=c('Niche.Method')
+        tabset_vars=c('annotation')
     )
 ```
 
@@ -119,50 +73,20 @@ Now plot the positions and sizes of cells, with color and opacity proportional t
 #| fig-width: 20
 #| fig-height: 15
 #| output: 'asis'
+# #| eval: false
 
 all_cell_assignments_df %>%
+    filter(core_id != 'global') %>% 
+    filter(!is.na(annotation.group)) %>% 
+    mutate(core_id=factor(core_id)) %>% 
+    complete(nesting(annotation, annotation.params), core_id) %>% 
     nest(plot_df=-all_of(c('annotation.params', 'annotation'))) %>% 
     mutate(
         figures=
             future_pmap(
                 .progress=TRUE,
                 .l=.,
-                .f=
-                    function(plot_df, annotation, annotation.params, ...){
-                        ggplot(
-                            data = plot_df,
-                            mapping = 
-                                aes(
-                                    x = x_centroid,
-                                    y = y_centroid
-                                )
-                        ) +
-                        geom_point(
-                            aes(
-                                color = annotation.group,
-                                size = cell_area,
-                                alpha = log1p_total_counts
-                            )
-                        ) +
-                        facet_wrap(
-                            ~ core_id, 
-                            ncol = 10
-                            # nrow = 7,
-                            scales = 'free'
-                        ) +
-                        labs(
-                            title = annotation,
-                            subtitle = annotation.params
-                        ) +
-                        make_ggtheme() +
-                        theme(
-                            legend.position = 'right',
-                            strip.text = element_text(size=7.5)
-                            axis.text = element_blank(),
-                            axis.title = element_blank(),
-                            axis.ticks = element_blank(),
-                        )
-                    }
+                .f=plot_cells_spatial
             )
     ) %>% 
     custom_render_tabset(
@@ -173,19 +97,26 @@ all_cell_assignments_df %>%
 
 ## Plot Cell Annotation Frequencies
 
-Look at compositional fetures across all `r total_cells` cells either together or separated by the `r total_samples` total orgigina samples.
-
-```{r per_core_freqs}
-#| fig-width: 10
-#| fig-height: 6
-#| output: 'asis'
-
-all_cell_frequencies_df %>%
+```{r make_all_figures}
+plots_df <- 
+    all_cell_frequencies_df %>%
+    mutate(value = round(value, 2)) %>% 
+    mutate(core_id = factor(core_id)) %>%
+    # explicitly add empty cores
+    complete(
+        core_id,
+        nesting(
+            metric,
+            annotation.group, annotation.params, annotation.method, annotation
+        ),
+        fill = list(cell_scale = 'Per Core')
+    ) %>% 
     nest(
         plot_df=
             -all_of(
                 c(
                     'annotation.params',
+                    'annotation.method',
                     'annotation',
                     'metric',
                     'cell_scale'
@@ -197,52 +128,46 @@ all_cell_frequencies_df %>%
             future_pmap(
                 .progress=TRUE,
                 .l=.,
-                .f=
-                    function(plot_df, annotation, annotation.params, ...){
-                        if (annotation == 'Joint') {
-                            plot_df %>% 
-                            separate_wider_delim(
-                                annotation.group,
-                                delim = ' + ',
-                                names=c('Niche', 'Celltype')
-                            ) %>% 
-                            make_basic_heatmap(
-                                x_var='Niche',
-                                y_var='Celltype',
-                                fill_var='value',
-                                nest_formula=formula('~ core_id'),
-                                scales='free',
-                                axis.text.x=element_text(angle=45, hjust=1, vjust=1)
-                            ) +
-                            labs(
-                                title = annotation,
-                                subtitle = annotation.params
-                            )
-                        } else {
-                            plot_df %>% 
-                            make_basic_heatmap(
-                                x_var='annotation.group',
-                                y_var='core_id',
-                                fill_var='value',
-                                nest_formula=formula('~ core_id'),
-                                scales='free',
-                                axis.text.x=element_text(angle=45, hjust=1, vjust=1)
-                            ) +
-                            labs(
-                                title = annotation,
-                                subtitle = annotation.params
-                            )
-                        }
-                    }
+                .f=plot_relative_abundance_heatmaps
+                # text_size=1
             )
-    ) %>% 
+    )
+```
+Look at compositional fetures across all `r total_cells` cells either together or separated by the `r total_samples` total orginal samples.
+```{r all_other_heatmaps}
+#| fig-width: 10
+#| fig-height: 6
+#| output: 'asis'
+
+plots_df %>%
+    filter(!(cell_scale == 'Per Core' & annotation == 'Joint')) %>% 
     custom_render_tabset(
         starting.hlevel=3,
         tabset_vars=
             c(
                 'cell_scale',
-                'metric',
-                'annotation'
+                'annotation',
+                'annotation.method'
+                # 'metric',
+            )
+    )
+```
+Show joint Niche + Celltype annotations per core
+```{r join_per_core_heatmaps}
+#| fig-width: 30
+#| fig-height: 22
+#| output: 'asis'
+
+plots_df %>%
+    filter((cell_scale == 'Per Core' & annotation == 'Joint')) %>% 
+    custom_render_tabset(
+        starting.hlevel=3,
+        tabset_vars=
+            c(
+                'cell_scale',
+                'annotation',
+                'annotation.method'
+                # 'metric',
             )
     )
 ```
