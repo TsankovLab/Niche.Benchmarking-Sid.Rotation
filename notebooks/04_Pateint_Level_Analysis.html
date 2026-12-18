@@ -296,23 +296,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Home</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../01_Composition_Analysis.html"> 
+    <a class="nav-link" href="../notebooks/01_Composition_Analysis.html"> 
 <span class="menu-text">Visualize Cell Annotations</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../02_Composition_Summaries.html"> 
+    <a class="nav-link" href="../notebooks/02_Composition_Summaries.html"> 
 <span class="menu-text">Summarize Annotation Frequencies</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../03_Compare_Compositions.html"> 
+    <a class="nav-link" href="../notebooks/03_Compare_Compositions.html"> 
 <span class="menu-text">Compare Annotation Methods</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../04_Pateint_Level_Analysis.html"> 
+    <a class="nav-link active" href="../notebooks/04_Pateint_Level_Analysis.html" aria-current="page"> 
 <span class="menu-text">Age Association with Mixed Models</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../END_Conclusions.html"> 
+    <a class="nav-link" href="../notebooks/END_Conclusions.html"> 
 <span class="menu-text">Conclusion</span></a>
   </li>  
 </ul>
@@ -458,11 +458,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>0.036 sec elapsed</code></pre>
+<pre><code>0.047 sec elapsed</code></pre>
 </div>
 </div>
 <p>Now we plot the model results, The p-values are adjusted using BH, all p-values in each plot are adjusted together.</p>
-<div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>all_model_results <span class="sc">%&gt;%</span> </span>
@@ -481,46 +480,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>        <span class="at">tabset_vars=</span><span class="fu">c</span>(<span class="st">'annotation'</span>)</span>
 <span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-
-::: {.panel-tabset}
-
-### Niche</code></pre>
+<div class="tabset-margin-container"></div><div class="panel-tabset">
+<ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-1-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true" href="">Niche</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-2" role="tab" aria-controls="tabset-1-2" aria-selected="false" href="">Joint</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-3" role="tab" aria-controls="tabset-1-3" aria-selected="false" href="">CellType</a></li></ul>
+<div class="tab-content">
+<div id="tabset-1-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-1-1-tab">
+<p><a href="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2"><img src="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-1.png" class="img-fluid" width="2700"></a></p>
 </div>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><a href="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2"><img src="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-1.png" class="img-fluid figure-img" width="2700"></a></p>
-</figure>
+<div id="tabset-1-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-2-tab">
+<p><a href="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-2.png" class="img-fluid" width="2700"></a></p>
 </div>
+<div id="tabset-1-3" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-3-tab">
+<p><a href="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-3.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img src="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-3.png" class="img-fluid" width="2700"></a></p>
 </div>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-
-### Joint</code></pre>
-</div>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><a href="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-2.png" class="img-fluid figure-img" width="2700"></a></p>
-</figure>
-</div>
-</div>
-<div class="cell-output cell-output-stdout">
-<pre><code>### CellType</code></pre>
-</div>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><a href="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-3.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img src="04_Pateint_Level_Analysis_files/figure-html/plot_model_results-3.png" class="img-fluid figure-img" width="2700"></a></p>
-</figure>
-</div>
-</div>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-
-:::</code></pre>
 </div>
 </div>
 
