@@ -1,0 +1,114 @@
+[
+  {
+    "objectID": "notebooks/END_Conclusions.html",
+    "href": "notebooks/END_Conclusions.html",
+    "title": "Conclusions",
+    "section": "",
+    "text": "Ok, now look at parameter-specific p-value distributions after permuting the outcomes across cores to see if the size and significance of age is abnormal\n\n\n\nMore explicit statistical comparison of compositional features with the sccomp package Binary Factor analysis of cell annotations include core co-varaites directly? Can I use any outputs/statistics for the core-level mixed modelling? sccomp_test()?\n\n\n\nRepeat most analyses, but with limiting cells only to those that are some kind of immune cell\n\n\n\nUse phylogenic methods or general clustering of the expression matrix to define a similarity matrix for celltypes. This can act as weights for our diversity and similarity analyses, since immune vs non-immune cells are different."
+  },
+  {
+    "objectID": "notebooks/END_Conclusions.html#possible-extensions",
+    "href": "notebooks/END_Conclusions.html#possible-extensions",
+    "title": "Conclusions",
+    "section": "",
+    "text": "Ok, now look at parameter-specific p-value distributions after permuting the outcomes across cores to see if the size and significance of age is abnormal\n\n\n\nMore explicit statistical comparison of compositional features with the sccomp package Binary Factor analysis of cell annotations include core co-varaites directly? Can I use any outputs/statistics for the core-level mixed modelling? sccomp_test()?\n\n\n\nRepeat most analyses, but with limiting cells only to those that are some kind of immune cell\n\n\n\nUse phylogenic methods or general clustering of the expression matrix to define a similarity matrix for celltypes. This can act as weights for our diversity and similarity analyses, since immune vs non-immune cells are different."
+  },
+  {
+    "objectID": "notebooks/03_Compare_Compositions.html",
+    "href": "notebooks/03_Compare_Compositions.html",
+    "title": "Comparing Relative Abundances Between Cores",
+    "section": "",
+    "text": "Compare frequency vectors between groups across cores\nCode\nall_freq_comparisons_df &lt;- \n    load_all_frequency_comparisons(\n        force_redo=TRUE,\n        all_cell_frequencies_df=load_all_cell_frequencies(force_redo=FALSE)\n    )\nall_freq_comparisons_df"
+  },
+  {
+    "objectID": "notebooks/03_Compare_Compositions.html#between-core-comparisons",
+    "href": "notebooks/03_Compare_Compositions.html#between-core-comparisons",
+    "title": "Comparing Relative Abundances Between Cores",
+    "section": "Between-Core Comparisons",
+    "text": "Between-Core Comparisons\nSince we can group cells by core we can compare frequency patterns between cores. The simplest thing first is to just compare relative abundances across annotations, do they seem to change drastically?"
+  },
+  {
+    "objectID": "notebooks/03_Compare_Compositions.html#compare-niche-celltype-diversities-across-cores",
+    "href": "notebooks/03_Compare_Compositions.html#compare-niche-celltype-diversities-across-cores",
+    "title": "Comparing Relative Abundances Between Cores",
+    "section": "Compare Niche + CellType diversities across cores",
+    "text": "Compare Niche + CellType diversities across cores\nNow we can apply our diversity analyis at the level of cores i.e. are there any cores that are espescially “diverse”, either by niche or celltype?"
+  },
+  {
+    "objectID": "notebooks/03_Compare_Compositions.html#compare-annotation-methods",
+    "href": "notebooks/03_Compare_Compositions.html#compare-annotation-methods",
+    "title": "Comparing Relative Abundances Between Cores",
+    "section": "Compare Annotation Methods",
+    "text": "Compare Annotation Methods\nNow, looking at the entire dataset, we can compare the niche annotations from different methods to see how similar they are and how similar their celltype abundances.\nWe can also compare the differences between the joint annotations of each niche with celltype\nHere we want to compare if the niche annotation from two different methods appear similar and where/how they differ.\nFirst to compare general similarity between pairs of niche annotations, we can use several metrics\n\nAdjusted Rand Index: Is the partition of cells together similar between annotations?\nAdjusted Mutual Information: Can you predict one annotation with the other well? if so they must be similar\nFreq distribution:\n\nAre the actual niche relative abundances similar? i.e. are cells spread out between niches, or do a few niches dominate?\n\nNiche composition similarity\n\nfor each niche annotation (A_1, A_2) compute the celltype X niche frequency table where each column sums to 1 i.e. bind the celltype frequency columns for all niches together.\ncan compute Jensen-Shanon Distance\n\nCross-tab similaritiy:\n\nfor each niche annotation (A_1, A_2) compute the niche X celltype frequency table, so all entries in the matrix together sum to 1\n\nuse optimal transport for dealing with different number of columns?"
+  },
+  {
+    "objectID": "notebooks/01_Composition_Analysis.html",
+    "href": "notebooks/01_Composition_Analysis.html",
+    "title": "Visualize Compositional Features of Cores",
+    "section": "",
+    "text": "Here we load the data for assigning every cell to a celltype and to a niche, across all niche methods and parameter sets being evaluated.\nFirst load cell assigment and proportions\nCode\nFORCE_REDO &lt;- FALSE\n# FORCE_REDO &lt;- TRUE\nall_cell_assignments_df &lt;- \n    load_all_cell_assigments(force_redo=FORCE_REDO)\n\n\n1.925 sec elapsed\n\n\nCode\nall_cell_frequencies_df &lt;- \n    load_all_cell_frequencies(\n        force_redo=FORCE_REDO,\n        all_cell_assignments_df=all_cell_assignments_df\n    ) %&gt;% \n    pivot_longer(c(n_cells, freq), names_to='metric', values_to='value') %&gt;% \n    filter(metric == 'freq')\n\n\n0.047 sec elapsed\n\n\nCode\n# check all frequency vectors sum to 1 (they do)\n# all_cell_frequencies_df %&gt;%\n# group_by(annotation, annotation.method, annotation.params, core_id) %&gt;%\n# summarize(value=sum(value)) %&gt;% \n# pull(value)\nall_cell_assignments_df &lt;- \n    all_cell_assignments_df %&gt;% \n    pivot_assignments_for_plotting() %&gt;%\n    select(-c(nucleus_count))\ntotal_cells &lt;- length(unique(all_cell_assignments_df$CellID))\ntotal_samples &lt;- length(unique(all_cell_assignments_df$core_id))\nall_cell_frequencies_df"
+  },
+  {
+    "objectID": "notebooks/01_Composition_Analysis.html#cell-feature-distributions",
+    "href": "notebooks/01_Composition_Analysis.html#cell-feature-distributions",
+    "title": "Visualize Compositional Features of Cores",
+    "section": "Cell Feature Distributions",
+    "text": "Cell Feature Distributions\nHow many cells per core? How big are they and how many nuclei do they have? Total Expression?\n\nCode\n# #| eval: false\n\n# Now plot correlation of SVs across datasets\nall_cell_assignments_df %&gt;% \n    select(-c(x_centroid, y_centroid)) %&gt;% \n    pivot_longer(\n        where(is.numeric),\n        names_to='feature',\n        values_to='value'\n    ) %&gt;% \n    nest(plot_df=-all_of(c('annotation', 'annotation.params'))) %&gt;% \n    mutate(\n        figures=\n            future_pmap(\n                .progress=TRUE,\n                .l=.,\n                .f=plot_cell_feature_distributions\n            )\n    ) %&gt;% \n    select(-c(plot_df)) %&gt;% \n    custom_render_tabset(\n        starting.hlevel=3,\n        tabset_vars=c('annotation')\n    )\n\n\nCellTypeVIMASOAPyBanksy"
+  },
+  {
+    "objectID": "notebooks/01_Composition_Analysis.html#plot-cells-in-space",
+    "href": "notebooks/01_Composition_Analysis.html#plot-cells-in-space",
+    "title": "Visualize Compositional Features of Cores",
+    "section": "Plot Cells in Space",
+    "text": "Plot Cells in Space\nNow plot the positions and sizes of cells, with color and opacity proportional to annotation group and total expression.\n\nCode\n# #| eval: false\n\nall_cell_assignments_df %&gt;%\n    filter(core_id != 'global') %&gt;% \n    filter(!is.na(annotation.group)) %&gt;% \n    mutate(core_id=factor(core_id)) %&gt;% \n    complete(nesting(annotation, annotation.params), core_id) %&gt;% \n    nest(plot_df=-all_of(c('annotation.params', 'annotation'))) %&gt;% \n    mutate(\n        figures=\n            future_pmap(\n                .progress=TRUE,\n                .l=.,\n                .f=plot_cells_spatial\n            )\n    ) %&gt;% \n    custom_render_tabset(\n        starting.hlevel=3,\n        tabset_vars=c('annotation')\n    )\n\n\nBanksyCellTypeSOAPyVIMA"
+  },
+  {
+    "objectID": "notebooks/01_Composition_Analysis.html#plot-cell-annotation-frequencies",
+    "href": "notebooks/01_Composition_Analysis.html#plot-cell-annotation-frequencies",
+    "title": "Visualize Compositional Features of Cores",
+    "section": "Plot Cell Annotation Frequencies",
+    "text": "Plot Cell Annotation Frequencies\n\n\nCode\nplots_df &lt;- \n    all_cell_frequencies_df %&gt;%\n    mutate(value = round(value, 2)) %&gt;% \n    mutate(core_id = factor(core_id)) %&gt;%\n    # explicitly add empty cores\n    complete(\n        core_id,\n        nesting(\n            metric,\n            annotation.group, annotation.params, annotation.method, annotation\n        ),\n        fill = list(cell_scale = 'Per Core')\n    ) %&gt;% \n    nest(\n        plot_df=\n            -all_of(\n                c(\n                    'annotation.params',\n                    'annotation.method',\n                    'annotation',\n                    'metric',\n                    'cell_scale'\n                )\n            )\n    ) %&gt;% \n    mutate(\n        figures=\n            future_pmap(\n                .progress=TRUE,\n                .l=.,\n                .f=plot_relative_abundance_heatmaps\n                # text_size=1\n            )\n    )\n\n\nLook at compositional fetures across all 332063 cells either together or separated by the 70 total orginal samples.\n\nCode\nplots_df %&gt;%\n    filter(!(cell_scale == 'Per Core' & annotation == 'Joint')) %&gt;% \n    custom_render_tabset(\n        starting.hlevel=3,\n        tabset_vars=\n            c(\n                'cell_scale',\n                'annotation',\n                'annotation.method'\n                # 'metric',\n            )\n    )\n\n\nPer CoreAll Cores\n\n\n\nCellTypeNiche\n\n\n\nCellType\n\n\n\n\n\n\n\n\n\nSOAPyVIMABanksy\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nCellTypeNicheJoint\n\n\n\nCellType\n\n\n\n\n\n\n\n\n\nSOAPyVIMABanksy\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nSOAPyVIMABanksy\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nCode\nplots_df %&gt;%\n    filter((cell_scale == 'Per Core' & annotation == 'Joint')) %&gt;% \n    custom_render_tabset(\n        starting.hlevel=3,\n        tabset_vars=\n            c(\n                'cell_scale',\n                'annotation',\n                'annotation.method'\n                # 'metric',\n            )\n    )\n\n\nPer Core\n\n\n\nJoint\n\n\n\nSOAPyVIMABanksy"
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Tsankov Rotation Work",
+    "section": "",
+    "text": "Github\nPresentation Slides"
+  },
+  {
+    "objectID": "notebooks/02_Composition_Summaries.html",
+    "href": "notebooks/02_Composition_Summaries.html",
+    "title": "Summarizing Relative Abundances of Cores",
+    "section": "",
+    "text": "Compute summary stats from cell grouping frequencies\nCode\nall_freq_summaries_df &lt;- \n    load_all_frequency_summaries(\n        force_redo=TRUE,\n        all_cell_frequencies_df=load_all_cell_frequencies(force_redo=FALSE)\n    )\n\n\n0.167 sec elapsed\n\n\n15.046 sec elapsed\n\n\nCode\nall_freq_summaries_df"
+  },
+  {
+    "objectID": "notebooks/02_Composition_Summaries.html#diversity-metrics",
+    "href": "notebooks/02_Composition_Summaries.html#diversity-metrics",
+    "title": "Summarizing Relative Abundances of Cores",
+    "section": "Diversity Metrics",
+    "text": "Diversity Metrics\nFor each core, compute each of the following summary statistics per core and plot the distribution\n\n\nCode\nall_freq_summaries_df %&gt;% \nfilter(core_id != 'global') %&gt;% \n{\n    {\n        ggplot(\n            data = .,\n            aes(\n                x = annotation.method,\n                y = value,\n                fill = annotation.method\n            )\n        ) +\n        geom_boxplot() +\n        # geom_point(\n        #     data = all_freq_summaries_df %&gt;% filter(core_id == 'global'),\n        #     aes(color = annotation.method),\n        #     size = 2, \n        #     alpha = 0.7,\n        #     show.legend = FALSE\n        # ) +\n        # create nested facets for the hetmap to groups samples using categorical variables\n        facet_nested(\n            # formula('feature ~ .'),\n            formula('~ feature'),\n            scales = 'free_y',\n            independent = 'y'\n        ) +\n        # scale_x_discrete(expand = c(0, 0, 0, 0)) +\n        make_ggtheme() +\n        theme(\n            axis.title = element_blank(),\n            axis.text.x = element_blank()\n            # axis.text.y = element_blank(),\n            # axis.text.x = element_text(angle=45, hjust=1, vjust=1)\n        )\n    }\n}"
+  },
+  {
+    "objectID": "notebooks/04_Pateint_Level_Analysis.html",
+    "href": "notebooks/04_Pateint_Level_Analysis.html",
+    "title": "Age Association w/ Core Compositions",
+    "section": "",
+    "text": "Get metadata for individual cores\nCode\ncore_metadata_df &lt;- load_core_metadata()"
+  },
+  {
+    "objectID": "notebooks/04_Pateint_Level_Analysis.html#donor-demographics",
+    "href": "notebooks/04_Pateint_Level_Analysis.html#donor-demographics",
+    "title": "Age Association w/ Core Compositions",
+    "section": "Donor Demographics",
+    "text": "Donor Demographics\nWhat is the distribution of sex, age, etc. by donor? how many cores per donor?\n\n\nCode\ncore_metadata_df %&gt;% \n# first summarize data at the patient level\n    group_by(across(c(-core_id))) %&gt;% \n    count(name = 'n_cores') %&gt;%\n    ungroup() %&gt;%\n    mutate(leafID = glue('{donor_id}_{tissue}')) %&gt;% \n    # now plot nested heatmap of several metrics across *patients* (not cores)\n    make_full_heatmap(\n        nesting_vars = names(CATEGORICAL_PATIENT_FEATURE_COLOR_MAPS),\n        feature_color_maps = NUMERICAL_PATIENT_FEATURE_COLOR_MAPS,\n        label_column = 'leafID',\n        hspace = -0.3,\n        plot.margin = margin(0, 0, 0, 0),\n        legend.position = 'right',\n        # legend.title.align = 0.5,\n        legend.key.width  = unit(0.8, \"cm\"),\n        legend.key.height = unit(0.4, \"cm\"),\n        axis.text.x = element_text(angle=45, vjust=1, hjust=1),\n        axis.line.y = element_blank(),\n    )"
+  },
+  {
+    "objectID": "notebooks/04_Pateint_Level_Analysis.html#mixed-modelling-of-age-vs-cell-composition",
+    "href": "notebooks/04_Pateint_Level_Analysis.html#mixed-modelling-of-age-vs-cell-composition",
+    "title": "Age Association w/ Core Compositions",
+    "section": "Mixed Modelling of Age vs Cell Composition",
+    "text": "Mixed Modelling of Age vs Cell Composition\n\nEach datapoint is a core, nested within donors.\nbuild mixed-model to predict cellular features using patient demographics\n\npredictors only vary between donors, so each datapoint (core) are pseudo-replicates\n\nthis means that nesting is done at the donor level\nhow? random intercepts? slopes? both? and is this still to co-linear?\n\nbasic model format will be y ~ intercept + age + PMI + sex + tissue + smoking_status + ethn\n\nwill test several y features, that are singular molecular phenotypes per core\n\ncan test all niche abundances i.e. %_cells_in_niche_i ~ predictors for i in {0..N}\nshould test celltype abundances as well i.e. %_cells_of_type_j ~ predictors\n\n\n\n\nDefine how models are are built\n\n\nCode\nall_cell_frequencies_df &lt;- \n    load_all_cell_frequencies(force_redo=FALSE)\n\n\n0.034 sec elapsed\n\n\nCode\nall_outcomes_df &lt;- \n    load_all_frequency_summaries(\n        force_redo=FALSE,\n        all_cell_frequencies_df=all_cell_frequencies_df\n    )\n\n\n0.019 sec elapsed\n\n\nCode\nall_model_results &lt;- \n    check_cached_results(\n        # force_redo=TRUE,\n        results_fnc=build_all_models,\n        results_file=ALL_MIXED_MODEL_RESULTS_FILEPATH,\n        core_metadata_df=core_metadata_df,\n        all_summaries_df=all_outcomes_df,\n        all_cell_frequencies_df=all_cell_frequencies_df\n    )\n\n\n0.04 sec elapsed\n\n\nNow we plot the model results, The p-values are adjusted using BH, all p-values in each plot are adjusted together.\n\n\nCode\nall_model_results %&gt;% \n    nest(plot_df=-c(annotation, annotation.method, annotation.params)) %&gt;% \n    mutate(\n        figures=\n            future_pmap(\n                .progress=TRUE,\n                .l=.,\n                .f=plot_model_results\n            )\n    ) %&gt;% \n    select(-c(plot_df)) %&gt;% \n    custom_render_tabset(\n        starting.hlevel=3,\n        tabset_vars=c('annotation')\n    )\n\n\n\n\n::: {.panel-tabset}\n\n### Niche\n\n\n\n\n\n\n\n\n\n\n\n### Joint\n\n\n\n\n\n\n\n\n\n### CellType\n\n\n\n\n\n\n\n\n\n\n\n:::"
+  }
+]
